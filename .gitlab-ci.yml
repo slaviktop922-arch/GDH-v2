@@ -2,7 +2,7 @@ default:
   tags:
     - raspberry
   interruptible: true
-  
+
 stages:
   - build
   - combine
@@ -10,23 +10,11 @@ stages:
 .geode-cli-build:
   stage: build
   script:
-    - geode build -p "$GEODE_PLATFORM" --config Release --ninja
+    - geode build -p "$GEODE_PLATFORM" --config Release -- -G Ninja
     - mkdir -p artifacts/$GEODE_PLATFORM
     - find build* -type f -name "*.geode" -exec mv {} artifacts/$GEODE_PLATFORM/ \; || true
     - find build* -type f -name "*.pdb" -exec mv {} artifacts/$GEODE_PLATFORM/ \; || true
     - find build* -type f -name "*.sym" -exec cp -r {} artifacts/$GEODE_PLATFORM/ \; || true
-  artifacts:
-    when: always
-    paths:
-      - artifacts/$GEODE_PLATFORM
-
-.geode-apple-build:
-  stage: build
-  script:
-    - cmake -G Ninja -B build-apple -DCMAKE_BUILD_TYPE=Release
-    - cmake --build build-apple --parallel
-    - mkdir -p artifacts/$GEODE_PLATFORM
-    - find build-apple -type f -name "*.geode" -exec mv {} artifacts/$GEODE_PLATFORM/ \; || true
   artifacts:
     when: always
     paths:
