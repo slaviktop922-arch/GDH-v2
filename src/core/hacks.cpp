@@ -21,8 +21,9 @@ void Hack::setGameVariableID(const std::string& key) {
     this->m_key = key;
 
     std::string id = this->m_ID;
-    geode::queueInMainThread([id = std::move(id), &config]() {     
-        bool enabled = GameManager::get()->getGameVariable(id.c_str());
+    std::string gameKey = key;
+    geode::queueInMainThread([id = std::move(id), gameKey = std::move(gameKey), &config]() {     
+        bool enabled = GameManager::get()->getGameVariable(gameKey.c_str());
         config.set<bool>(id, enabled);
     });
 }
@@ -42,8 +43,10 @@ void Hack::toggle() {
     config.set(m_ID, state);
     enableHooks(state);
 
-    if (!m_key.empty()) 
+    if (!m_key.empty()) {
         GameManager::get()->setGameVariable(this->m_key.c_str(), state);
+        GameManager::get()->save();
+    }
 
     callHandler(state);
     

@@ -24,8 +24,8 @@ namespace GDH {
         void callCustomWindowImGui() { if (m_handlerImGui) m_handlerImGui(); };
         void callCustomWindowCocos(cocos2d::CCNode* tab) { if (m_handlerCocos) m_handlerCocos(tab); };
         
-        bool avaibleCustomWindowImGui() { return m_handlerImGui != nullptr; };
-        bool avaibleCustomWindowCocos() { return m_handlerCocos != nullptr;  };
+        bool availableCustomWindowImGui() { return m_handlerImGui != nullptr; };
+        bool availableCustomWindowCocos() { return m_handlerCocos != nullptr;  };
 
         std::string formatID(const std::string& windowName, const std::string& hackName);
     private:

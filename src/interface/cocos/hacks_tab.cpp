@@ -57,7 +57,7 @@ void HacksTab::addToggle(GDH::Hack& hck) {
     hackNode->addChild(label);
 
     float iconXOffset = label->getPositionX() + label->getScaledContentWidth() + 13.f;
-    if (hck.avaibleCustomWindowCocos()) {
+    if (hck.availableCustomWindowCocos()) {
         auto customSettingsBtn = CCSprite::create("GDH_settingsBtn.png"_spr);
         customSettingsBtn->setScale(0.45f);
 

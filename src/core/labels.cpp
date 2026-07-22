@@ -125,9 +125,9 @@ private:
 
 bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_name) {
     auto pl = PlayLayer::get();
-    if (var_name == "time_24") { stream.append(fmt::format("{:%T}", geode::localtime(std::time(nullptr)), var_name)); }
-    else if (var_name == "time_12") { stream.append(fmt::format("{:%I:%M:%S %p}", geode::localtime(std::time(nullptr)), var_name)); }
-    else if (var_name == "date") { stream.append(fmt::format("{:%F}", geode::localtime(std::time(nullptr)), var_name)); }
+    if (var_name == "time_24") { stream.append(fmt::format("{:%T}", geode::localtime(std::time(nullptr)))); }
+    else if (var_name == "time_12") { stream.append(fmt::format("{:%I:%M:%S %p}", geode::localtime(std::time(nullptr)))); }
+    else if (var_name == "date") { stream.append(fmt::format("{:%F}", geode::localtime(std::time(nullptr)))); }
     else if (var_name == "clicks") { stream.append(CpsCounter::get().overall); }
     else if (var_name == "cps") { stream.append(CpsCounter::get().cps); }
     else if (var_name == "cps_high") { stream.append(CpsCounter::get().highscore); }

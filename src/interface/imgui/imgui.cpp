@@ -294,7 +294,7 @@ void RenderMain() {
 
         (windowName == "Framerate" || windowName == "Replay Engine") ? ImGui::Begin(windowName.c_str()) : ImGuiH::BeginSmoothScroll(windowName.c_str());
         
-        if (window.avaibleCustomWindowImGui()) window.callCustomWindowImGui();
+        if (window.availableCustomWindowImGui()) window.callCustomWindowImGui();
 
         for (auto& hack : window.getHacks()) {
             if (kb.m_isKeybindsMode) {
@@ -319,7 +319,7 @@ void RenderMain() {
 
             ImGuiH::Tooltip(hack.getDesc().c_str(), !hack.getDesc().empty() && ImGui::IsItemHovered());
 
-            if (hack.avaibleCustomWindowImGui()) {
+            if (hack.availableCustomWindowImGui()) {
                 ImGui::SameLine();
                 if (ImGuiH::ArrowButton(fmt::format("{} Settings", hackName).c_str(), ImGuiDir_Right)) {
                     ImGui::OpenPopup(fmt::format("{} Settings##Popup", hackName).c_str());

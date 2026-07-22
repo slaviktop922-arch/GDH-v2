@@ -60,7 +60,7 @@ bool HackSettingsPopup::init(GDH::Hack& hack) {
 
     m_scrollLayer->m_contentLayer->addChild(cocos2d::CCNode::create());
 
-    if (hack.avaibleCustomWindowCocos()) {
+    if (hack.availableCustomWindowCocos()) {
         hack.callCustomWindowCocos(this);
     }
 

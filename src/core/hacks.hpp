@@ -45,8 +45,8 @@ namespace GDH {
         void callCustomWindowImGui() { if (m_handlerImGui) m_handlerImGui(); };
         void callCustomWindowCocos(cocos2d::CCNode* popupContent) { if (m_handlerCocos) m_handlerCocos(popupContent); };
 
-        bool avaibleCustomWindowImGui() { return m_handlerImGui != nullptr; };
-        bool avaibleCustomWindowCocos() { return m_handlerCocos != nullptr;  };
+        bool availableCustomWindowImGui() { return m_handlerImGui != nullptr; };
+        bool availableCustomWindowCocos() { return m_handlerCocos != nullptr;  };
 
         void callHandler(bool state);
         void enableHooks(bool state);
