@@ -90,13 +90,20 @@ void GDH::Utils::UncompleteLevel() {
         // removing demons stat
         if (level->m_demon > 0) 
             gsm->setStat("5", gsm->getStat("5") - 1);
+
+        // removing insane levels
+        if (level->m_demon <= 0 && level->m_difficulty == GJDifficulty::Insane)
+            gsm->setStat("42", gsm->getStat("42") - 1);
+        
+        // removing daily levels
+        if (level->m_dailyID > 0)
+            gsm->setStat("15", gsm->getStat("15") - 1);
             
         // removing coins stat
         if (level_id >= 1 && level_id <= 22)
             gsm->setStat("8", gsm->getStat("8") - level->m_coinsVerified);
         else
             gsm->setStat("12", gsm->getStat("12") - level->m_coinsVerified);
-            
     
         // to do: remove more stat
         // total jumps: 1
@@ -106,9 +113,9 @@ void GDH::Utils::UncompleteLevel() {
         // total orbs collected 22
         // completed levels 3 (done)
         // completed online levels 4 (done)
-        // completed insane levels 42
+        // completed insane levels 42 (done)
         // completed demon levels 5 (done)
-        // daily levels 15
+        // daily levels 15 (done)
         // collected secret coins 8 (done)
         // collected user coins 12 (done)
         // completed map packs 7
@@ -120,10 +127,13 @@ void GDH::Utils::UncompleteLevel() {
         // orbs 14
     }  
 
-    // removing orbs
+    // orbs (current) + total orbs
     auto currencyKey = gsm->getCurrencyKey(level);
     int awardedCurrency = gsm->getAwardedCurrencyForLevel(level);
-    gsm->setStat("14", gsm->getStat("14") - awardedCurrency);
+    if (awardedCurrency > 0) {
+        gsm->setStat("14", gsm->getStat("14") - awardedCurrency);
+        gsm->setStat("22", gsm->getStat("22") - awardedCurrency);
+    }
 
     cocos2d::CCDictionary* dict = nullptr;
     if (level->m_dailyID > 0) {
@@ -247,6 +257,8 @@ void GDH::Utils::setPitchShifter(int semitones) {
         shifters.push_back(dsp);
     }
 
+    if (count == 0) return;
+    
     float factor = std::pow(2.0f, (static_cast<float>(semitones) / count) / 12.0f);
     for (auto* dsp : shifters) {
         dsp->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 2048);

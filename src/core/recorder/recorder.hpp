@@ -1,6 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
-#include "render_textute.hpp"
+#include "render_texture.hpp"
 #include "../config.hpp"
 #include <condition_variable>
 

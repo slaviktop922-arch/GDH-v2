@@ -28,7 +28,7 @@ class $modify(NoclipPlayLayer, PlayLayer) {
             ImGuiWidgetConfig::Checkbox("Tint On Death", tintOnDeathKey, false);
             ImGuiWidgetConfig::DragInt("##Tint Opacity", opacityKey, 1.f, 0, 255, 100, "Tint Opacity: %d");
             ImGuiWidgetConfig::DragFloat("##Tint Fade", fadeKey, 0.01f, 0, 1.f, 0.35f, "Tint Fade: %.2f");
-            ImGuiWidgetConfig::ColorEdit3Hex("Tint Color", colorKey, "FF00000");
+            ImGuiWidgetConfig::ColorEdit3Hex("Tint Color", colorKey, "FF0000");
         });
 
         hack.setCustomWindowCocos([
@@ -39,7 +39,7 @@ class $modify(NoclipPlayLayer, PlayLayer) {
         ](cocos2d::CCNode* popupNode) {
             auto* popup = static_cast<HackSettingsPopup*>(popupNode);
             popup->addConfigToggle("Tint On Death", tintOnDeathKey, false);
-            popup->addConfigColor3Hex("Tint Color", colorKey, "FF00000");
+            popup->addConfigColor3Hex("Tint Color", colorKey, "FF0000");
             popup->addConfigIntInput("Opacity", opacityKey, 0, 255, 100);
             popup->addConfigFloatInput("Fade Speed", fadeKey, 0.f, 1.f, 0.35f);
         });
@@ -55,7 +55,7 @@ class $modify(NoclipPlayLayer, PlayLayer) {
         fields->tint->setZOrder(1000);
         fields->tint->setColor(
             GDH::Utils::hexToColor(
-                config.get<std::string>("core.noclip::tint_color", "FF00000")
+                config.get<std::string>("core.noclip::tint_color", "FF0000")
             )
         );
         m_uiLayer->addChild(fields->tint);

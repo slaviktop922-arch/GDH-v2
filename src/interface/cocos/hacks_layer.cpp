@@ -73,7 +73,7 @@ bool HacksLayer::init() {
             tab->addToggle(hack);          
         }
 
-        if (win.avaibleCustomWindowCocos()) win.callCustomWindowCocos(tab);
+        if (win.availableCustomWindowCocos()) win.callCustomWindowCocos(tab);
         else tab->addPadding(2.5f);
         
         tab->m_scrollLayer->m_contentLayer->updateLayout();

@@ -1,4 +1,4 @@
-#include "render_textute.hpp"
+#include "render_texture.hpp"
 #include "recorder.hpp"
 
 using namespace cocos2d;

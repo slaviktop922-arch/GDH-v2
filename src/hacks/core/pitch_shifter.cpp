@@ -16,6 +16,6 @@ $execute {
         &config,
         valueKey = hack.formatAdditionalSetting("value") 
     ](bool enabled) {
-        GDH::Utils::setPitchShifter(enabled ? config.get<int>(valueKey, 0.f) : 0.f);
+        GDH::Utils::setPitchShifter(enabled ? config.get<int>(valueKey, 0) : 0);
     });
 };
