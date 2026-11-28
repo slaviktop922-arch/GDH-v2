@@ -28,9 +28,6 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
         auto& hack = gui.getWindow("Level").findHackByName("Startpos Switcher");        
-        
-        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
-        hack.addHookPtr(self.getHook("PlayLayer::createObjectsFromSetupFinished"));
 
         hack.setCustomWindowImGui([
             resetCamera_key = hack.formatAdditionalSetting("reset_camera"),
@@ -54,6 +51,35 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
             popup->addConfigIntInput("Min Opacity (0 - 255)", minOpacity_key, 0, 255, 100);
             popup->addConfigIntInput("Max Opacity (0 - 255)", maxOpacity_key, 0, 255, 200);
         });
+    }
+
+    void toggleUI() {
+        auto fields = m_fields.self();
+        if (fields->startposSwitcherUI) {
+            bool enabled = Config::get().get("level.startpos_switcher", false);
+            fields->startposSwitcherUI->setVisible(enabled);
+        }
+    }
+
+    void delayOpacityUI() {
+        auto fields = m_fields.self();
+        if (fields->startposSwitcherUI) {
+            auto& config = Config::get();
+            
+            bool enabled = Config::get().get("level.startpos_switcher", false);
+            if (!enabled) return;
+            
+            GLubyte maxOpacity = static_cast<GLubyte>(config.get<int>("level.startpos_switcher::max_opacity", 200));
+            GLubyte minOpacity = static_cast<GLubyte>(config.get<int>("level.startpos_switcher::min_opacity", 100));
+
+            fields->startposSwitcherUI->stopAllActions();
+            fields->startposSwitcherUI->setOpacity(maxOpacity);
+            fields->startposSwitcherUI->runAction(CCSequence::create(
+                CCDelayTime::create(2.f),
+                CCFadeTo::create(0.3f, minOpacity),
+                nullptr
+            ));
+        }
     }
 
     void updateSwitcherUI() {
@@ -104,23 +130,6 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
             if (practiceMode) {
                 pl->togglePracticeMode(true);
             }
-        }
-    }
-
-    void delayOpacityUI() {
-        auto fields = m_fields.self();
-        if (fields->startposSwitcherUI) {
-            auto& config = Config::get();
-            GLubyte maxOpacity = static_cast<GLubyte>(config.get<int>("level.startpos_switcher::max_opacity", 200));
-            GLubyte minOpacity = static_cast<GLubyte>(config.get<int>("level.startpos_switcher::min_opacity", 100));
-
-            fields->startposSwitcherUI->stopAllActions();
-            fields->startposSwitcherUI->setOpacity(maxOpacity);
-            fields->startposSwitcherUI->runAction(CCSequence::create(
-                CCDelayTime::create(2.f),
-                CCFadeTo::create(0.3f, minOpacity),
-                nullptr
-            ));
         }
     }
 
@@ -197,6 +206,7 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
 
             m_uiLayer->addChild(fields->startposSwitcherUI);
 
+            toggleUI();
             delayOpacityUI();
 
             auto& kb = GDH::Keybinds::get();
@@ -212,6 +222,21 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
                 updateSwitcherUI();
             });
         }
+    }
+
+    void pauseGame(bool unfocused) {
+        PlayLayer::pauseGame(unfocused);
+        toggleUI();
+    }
+    
+    void resume() {
+        PlayLayer::resume();
+        toggleUI();
+    }
+
+    void resumeAndRestart(bool fromStart) {
+        PlayLayer::resumeAndRestart(fromStart);
+        toggleUI();
     }
     
     void resetLevel() {
