@@ -34,7 +34,7 @@ protected:
 
         std::vector<std::pair<std::string, std::string>> templates = {
             {"Attempts", "Attempt {attempt}"},
-            {"Best Run", "Best Run: {best_run}"},
+            {"Best Run", "Best Run: {best_run:2}"},
             {"Best Time", "Best Time: {best_time}"},
             {"CPS Counter", "{cps}/{cps_high}/{clicks}"},
             {"CPS Counter (P1)", "{p1::cps}/{p1::cps_high}/{p1::clicks}"},

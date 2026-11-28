@@ -397,7 +397,7 @@ class $modify(LabelsPlayLayer, PlayLayer) {
             return PlayLayer::destroyPlayer(player, obj);
 
         auto fields = m_fields.self();
-        if (!m_isPracticeMode && (!m_level || !m_level->isPlatformer())) {
+        if (!m_level || !m_level->isPlatformer()) {
             float currentEnd = GDH::Utils::getRealProgress(this);
             GDH::Labels::Manager::get().updateBestRun(fields->startPercent, currentEnd);
         }

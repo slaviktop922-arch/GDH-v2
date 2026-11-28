@@ -1,3 +1,27 @@
+# v5.1.0-beta.7
+- Geode v6 / GD 2.2091 Port
+- CPS Labels tags are correctly separated (P1/P2/Both)
+- Fixed CPS Counter coloring when playing macro
+- Floating icon hides correcly (Mobile)
+- Added "0% Practice Complete"
+- Improved Macro Editor (PC Only)
+- "Best Run" Label shows with floating point (0.00%)
+- Added "Sync Audio With Speedhack" (if you don't need to slowdown the game, audio only)
+- Added "Custom DSP Pulse" (useful for render if pulses are shit)
+- Added "Disable Gravity Effect"
+- Added "Disable Orb Scale"
+- Added "Hide Practice Buttons"
+- Added "Mini Cube Icon"
+- Added "Watch Last Replay"
+- Fixed Keybinds conflict that overwrites GD's keys
+- Added "Auto Load Commemts"
+- Added "Legacy Pause Menu"
+- Added "No Death Markers"
+- Added "Legacy Move Menu" (Editor)
+- Added inital hold delay for Frame Stepper (Mobile)
+- Legacy Startpos Switcher now doesn't require a level restart
+- Fixed particles on rendering
+
 # v5.1.0-beta.6
 - Fixed Noclip settings (tint on death not working)
 - Fixed Macro Buff (crash)
