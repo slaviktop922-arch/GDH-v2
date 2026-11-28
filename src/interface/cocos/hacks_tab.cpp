@@ -115,7 +115,7 @@ bool HacksTab::init() {
             ->setGap(0.f)
     );
     
-    m_scrollLayer->setPosition({360.f, 130.f});
+    m_scrollLayer->setPosition({357.f, 130.f});
     m_scrollLayer->m_peekLimitTop = 15;
     m_scrollLayer->m_peekLimitBottom = 15;
     
