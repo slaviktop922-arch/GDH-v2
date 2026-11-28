@@ -1,0 +1,80 @@
+default:
+  tags:
+    - ubuntu
+  interruptible: true
+
+variables:
+  GEODE_VERSION: "6.0.0"
+
+cache:
+  key: ffmpeg-android-x264-v1
+  paths:
+    - .cache/ffmpeg/ffmpeg.7z
+
+stages:
+  - build
+  - combine
+
+.build:
+  stage: build
+  variables:
+    CMAKE_BUILD_PARALLEL_LEVEL: "4"
+  before_script:
+    - apt-get update
+    - apt-get install -y p7zip-full || apt-get install -y 7zip
+    - mkdir -p .cache/ffmpeg libs
+    - |
+      if [ ! -f .cache/ffmpeg/ffmpeg.7z ]; then
+        curl -L -o .cache/ffmpeg/ffmpeg.7z https://gitlab.com/tobyadd/ffmpeg-android-x264-dev/-/releases/build/downloads/ffmpeg.7z
+      fi
+    - $(command -v 7z || command -v 7zz) x .cache/ffmpeg/ffmpeg.7z -olibs -y
+  script:
+    - build $PRESET
+    - mkdir -p artifacts/$NAME
+    - find build* -type f -name "*.geode" -exec mv {} artifacts/$NAME/ \; || true
+    - find build* -type f -name "*.pdb" -exec mv {} artifacts/$NAME/ \; || true
+    - find build* -type f -name "*.sym" -exec cp {} artifacts/$NAME/ \; || true
+  artifacts:
+    when: always
+    paths:
+      - artifacts/$NAME
+
+build-windows:
+  extends: .build
+  image: ghcr.io/geode-sdk/geode:windows-$GEODE_VERSION
+  variables:
+    NAME: windows
+    PRESET: win-debug
+
+build-android32:
+  extends: .build
+  image: ghcr.io/geode-sdk/geode:android-$GEODE_VERSION
+  variables:
+    NAME: android32
+    PRESET: android32
+
+build-android64:
+  extends: .build
+  image: ghcr.io/geode-sdk/geode:android-$GEODE_VERSION
+  variables:
+    NAME: android64
+    PRESET: android64
+
+combine:
+  stage: combine
+  image: ghcr.io/geode-sdk/geode:android-$GEODE_VERSION
+  needs:
+    - build-windows
+    - build-android32
+    - build-android64
+  script:
+    - mkdir -p final_artifacts
+    - FIRST=$(find artifacts -name "*.geode" | head -n 1)
+    - find artifacts -name "*.geode" | xargs geode package merge
+    - mv "$FIRST" final_artifacts/
+    - find artifacts -name "*.pdb" -exec cp {} final_artifacts/ \; || true
+    - find artifacts -name "*.sym" -exec cp {} final_artifacts/ \; || true
+  artifacts:
+    when: always
+    paths:
+      - final_artifacts/

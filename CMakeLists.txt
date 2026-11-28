@@ -86,15 +86,16 @@ endif()
 
 setup_geode_mod(${PROJECT_NAME})
 
-if(DEFINED ENV{CI})
-    set_target_properties(
-        ${PROJECT_NAME} PROPERTIES
-        UNITY_BUILD ON
-        UNITY_BUILD_BATCH_SIZE 45
-        UNITY_BUILD_UNIQUE_ID "GEODE_UNITY_NS_ID"
-    )
+# don't trust for now
+# if(DEFINED ENV{CI})
+#     set_target_properties(
+#         ${PROJECT_NAME} PROPERTIES
+#         UNITY_BUILD ON
+#         UNITY_BUILD_BATCH_SIZE 45
+#         UNITY_BUILD_UNIQUE_ID "GEODE_UNITY_NS_ID"
+#     )
 
-    set_target_properties(GeodeBindings PROPERTIES
-        UNITY_BUILD_BATCH_SIZE 300
-    )
-endif()
+#     set_target_properties(GeodeBindings PROPERTIES
+#         UNITY_BUILD_BATCH_SIZE 300
+#     )
+# endif()
