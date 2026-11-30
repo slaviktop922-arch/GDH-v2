@@ -202,100 +202,117 @@ std::string ReplayEngine::save(const std::string& replay_name) {
     if (m_inputFrames.empty())
         return "Replay doesn't have actions";
 
-    std::ofstream out(fmt::format("{}", getFolderMacroPath() / std::string(replay_name + ".re4")), std::ios::binary);
-    if (!out.is_open()) return "Failed to save Replay";
+    ByteVector data;
+    auto appendBytes = [&data](const void* ptr, size_t size) {
+        const auto* bytes = static_cast<const uint8_t*>(ptr);
+        data.insert(data.end(), bytes, bytes + size);
+    };
 
-    out.write("RE4", 3);
+    appendBytes("RE4", 3);
     
     auto& config = Config::get();
     float fps = config.get<float>("invisible.tps::value", 240.f);    
-    out.write(reinterpret_cast<const char*>(&fps), sizeof(fps));
+    appendBytes(&fps, sizeof(fps));
 
     uint64_t physicSize = m_physicFrames.size();
-    out.write(reinterpret_cast<const char*>(&physicSize), sizeof(physicSize));
+    appendBytes(&physicSize, sizeof(physicSize));
     
     for (const auto& p : m_physicFrames) {
-        out.write(reinterpret_cast<const char*>(&p.frame), sizeof(p.frame));
-        out.write(reinterpret_cast<const char*>(&p.x), sizeof(p.x));
-        out.write(reinterpret_cast<const char*>(&p.y), sizeof(p.y));
-        out.write(reinterpret_cast<const char*>(&p.y_accel), sizeof(p.y_accel));
+        appendBytes(&p.frame, sizeof(p.frame));
+        appendBytes(&p.x, sizeof(p.x));
+        appendBytes(&p.y, sizeof(p.y));
+        appendBytes(&p.y_accel, sizeof(p.y_accel));
         
         uint8_t p2 = p.isPlayer2 ? 1 : 0;
-        out.write(reinterpret_cast<const char*>(&p2), 1);
+        appendBytes(&p2, 1);
     }
 
     uint64_t inputSize = m_inputFrames.size();
-    out.write(reinterpret_cast<const char*>(&inputSize), sizeof(inputSize));
+    appendBytes(&inputSize, sizeof(inputSize));
 
     for (const auto& i : m_inputFrames) {
-        out.write(reinterpret_cast<const char*>(&i.frame), sizeof(i.frame));
+        appendBytes(&i.frame, sizeof(i.frame));
         
         uint8_t down = i.down ? 1 : 0;
-        out.write(reinterpret_cast<const char*>(&down), 1);
+        appendBytes(&down, 1);
         
         int32_t btn = static_cast<int32_t>(i.button);
-        out.write(reinterpret_cast<const char*>(&btn), sizeof(btn));
+        appendBytes(&btn, sizeof(btn));
         
         uint8_t p2 = i.isPlayer2 ? 1 : 0;
-        out.write(reinterpret_cast<const char*>(&p2), 1);
+        appendBytes(&p2, 1);
+    }
+
+    if (!geode::utils::file::writeBinary(getFolderMacroPath() / (replay_name + ".re4"), data)) {
+        return "Failed to save Replay";
     }
 
     return "Replay Saved";
 }
 
 std::string ReplayEngine::load(const std::string& replay_name) {
+    auto fileRes = geode::utils::file::readBinary(getFolderMacroPath() / (replay_name + ".re4"));
+    if (!fileRes) return "Failed to open Replay";
 
-    std::ifstream in(fmt::format("{}", getFolderMacroPath() / std::string(replay_name + ".re4")), std::ios::binary);
-    if (!in.is_open()) return "Failed to open Replay";
+    auto data = std::move(fileRes).unwrap();
+    size_t offset = 0;
+    auto readBytes = [&data, &offset](void* out, size_t size) {
+        if (offset + size > data.size()) return false;
+        std::memcpy(out, data.data() + offset, size);
+        offset += size;
+        return true;
+    };
 
     m_physicFrames.clear();
     m_inputFrames.clear();
 
     char header[3];
-    in.read(header, 3);
+    if (!readBytes(header, sizeof(header))) return "Invalid Replay format";
     if (header[0] != 'R' || header[1] != 'E' || header[2] != '4') {
         return "Invalid Replay format";
     }
 
     float tps;
-    in.read(reinterpret_cast<char*>(&tps), sizeof(tps));
+    if (!readBytes(&tps, sizeof(tps))) return "Invalid Replay format";
 
     auto& config = Config::get();
     config.set<float>("invisible.tps::value", tps);
     config.set<float>("invisible.lock_delta::value", tps);
 
     uint64_t physicSize = 0;
-    in.read(reinterpret_cast<char*>(&physicSize), sizeof(physicSize));
+    if (!readBytes(&physicSize, sizeof(physicSize))) return "Invalid Replay format";
     m_physicFrames.resize(physicSize);
 
     for (auto& p : m_physicFrames) {
-        in.read(reinterpret_cast<char*>(&p.frame), sizeof(p.frame));
-        in.read(reinterpret_cast<char*>(&p.x), sizeof(p.x));
-        in.read(reinterpret_cast<char*>(&p.y), sizeof(p.y));
-        in.read(reinterpret_cast<char*>(&p.y_accel), sizeof(p.y_accel));
+        if (!readBytes(&p.frame, sizeof(p.frame))
+            || !readBytes(&p.x, sizeof(p.x))
+            || !readBytes(&p.y, sizeof(p.y))
+            || !readBytes(&p.y_accel, sizeof(p.y_accel))) {
+            return "Invalid Replay format";
+        }
         
         uint8_t p2 = 0;
-        in.read(reinterpret_cast<char*>(&p2), 1);
+        if (!readBytes(&p2, 1)) return "Invalid Replay format";
         p.isPlayer2 = (p2 != 0);
     }
 
     uint64_t inputSize = 0;
-    in.read(reinterpret_cast<char*>(&inputSize), sizeof(inputSize));
+    if (!readBytes(&inputSize, sizeof(inputSize))) return "Invalid Replay format";
     m_inputFrames.resize(inputSize);
 
     for (auto& i : m_inputFrames) {
-        in.read(reinterpret_cast<char*>(&i.frame), sizeof(i.frame));
+        if (!readBytes(&i.frame, sizeof(i.frame))) return "Invalid Replay format";
         
         uint8_t down = 0;
-        in.read(reinterpret_cast<char*>(&down), 1);
+        if (!readBytes(&down, 1)) return "Invalid Replay format";
         i.down = (down != 0);
         
         int32_t btn = 0;
-        in.read(reinterpret_cast<char*>(&btn), sizeof(btn));
+        if (!readBytes(&btn, sizeof(btn))) return "Invalid Replay format";
         i.button = static_cast<int>(btn);
         
         uint8_t p2 = 0;
-        in.read(reinterpret_cast<char*>(&p2), 1);
+        if (!readBytes(&p2, 1)) return "Invalid Replay format";
         i.isPlayer2 = (p2 != 0);
     }
 

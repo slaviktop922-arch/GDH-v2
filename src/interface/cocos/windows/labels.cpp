@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
 #include "../../../core/gui.hpp"
+#include "../../../core/config.hpp"
 #include "../../../core/labels.hpp"
 #include "../hack_settings_popup.hpp"
 
@@ -73,6 +74,13 @@ protected:
                 ->setGap(5.f)
         );
         m_mainLayer->addChild(scroll);
+
+        if (Config::get().get<bool>("ui.show_scrollbars", true)) {
+            auto scrollbar = geode::Scrollbar::create(scroll, geode::Scrollbar::Style::Geode);
+            scrollbar->setAnchorPoint({0.5f, 0.5f});
+            scrollbar->setPosition({winSize.width - 8.f, scroll->getPositionY()});
+            m_mainLayer->addChild(scrollbar);
+        }
 
         scroll->m_contentLayer->addChild(CCNode::create());
 

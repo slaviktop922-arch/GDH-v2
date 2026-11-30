@@ -63,6 +63,7 @@ $execute {
             gui.rescanActiveCheats();
         });
         tab->addHackToggle("Speedhack Audio", "invisible.speedhack_audio");
+        tab->addConfigToggle("Sync With Speedhack", "invisible.speedhack_audio::sync", true);
 
         tab->addSeparator();
         tab->prepareNewRow();

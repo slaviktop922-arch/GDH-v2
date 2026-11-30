@@ -2,7 +2,6 @@
 #include "../hacks_tab.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/gui.hpp"
-#include "../../../core/utils.hpp"
 #include "../../../core/replayEngine.hpp"
 #include "../../../core/recorder/recorder.hpp"
 
@@ -28,17 +27,8 @@ protected:
     geode::TextInput* fpsInput;
     geode::TextInput* bitrateInput;
 
-    bool tryStartRecorder(const std::filesystem::path& path) {
+    bool tryStartRecorder(asp::fs::PathView path) {
         auto& recorder = GDH::Recorder::get();
-        if (!GDH::Utils::isOnlyAsciiPath(path)) {
-            recorder.enabled = false;
-            GDH::MaterialLayer(FLAlertLayer::create(
-                "Recorder",
-                "Invalid path. Please remove any Cyrillic characters.",
-                "OK"
-            ))->show();
-            return false;
-        }
         Config::get().set<std::string>("recorder::path", path.string());
         recorder.start();
         return true;
@@ -112,11 +102,11 @@ protected:
                                 if (!res) return;
                                 auto pathOpt = std::move(res).unwrapOr(std::nullopt);
                                 if (!pathOpt) return;
-                                tryStartRecorder(pathOpt->string());
+                                tryStartRecorder(*pathOpt);
                             }
                         );
                     } else {
-                        tryStartRecorder(getFolderShowcasesPath().string());
+                        tryStartRecorder(getFolderShowcasesPath());
                     }
                 }
             );
@@ -252,9 +242,50 @@ public:
 class ReplaySelectLayer : public geode::Popup {
 protected:
     geode::TextInput* input;
+    ScrollLayer* m_scroll = nullptr;
+    std::vector<asp::fs::Path> m_macros;
+
+    void refreshList(const std::string& search) {
+        auto content = m_scroll->m_contentLayer;
+        content->removeAllChildren();
+
+        content->addChild(CCNode::create());
+
+        auto query = geode::utils::string::toLower(search);
+
+        for (const auto& macroPath : m_macros) {
+            auto macroName = std::string(macroPath.stem().value_or(""));
+            if (!query.empty() && !geode::utils::string::contains(geode::utils::string::toLower(macroName), query)) {
+                continue;
+            }
+
+            auto menu = CCMenu::create();
+            menu->setContentSize({600.f, 25.f});
+
+            auto btnSprite = ButtonSprite::create(macroName.c_str(), 180, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+            auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, macroPath](auto) {
+                auto& engine = GDH::ReplayEngine::get();
+
+                engine.replay_name = std::string(macroPath.stem().value_or(""));
+                input->setString(engine.replay_name);
+
+                this->m_closeBtn->activate();
+            });
+
+            btn->setPosition({300.f, 12.5f});
+            menu->addChild(btn);
+            content->addChild(menu);
+        }
+
+        content->addChild(CCNode::create());
+
+        content->updateLayout();
+        m_scroll->updateLayout();
+        m_scroll->moveToTop();
+    }
 
     bool init() {
-        if (!geode::Popup::init(300.f, 220.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(300.f, 280.f, "GDH_square.png"_spr)) return false;
 
         auto winSize = m_mainLayer->getContentSize();
 
@@ -267,50 +298,46 @@ protected:
         closeBtn->setScale(0.75f);
         this->setCloseButtonSpr(closeBtn);
 
-        auto scroll = ScrollLayer::create({600.f, 180.f});
-        scroll->setPosition({winSize.width / 2, winSize.height / 2 - 12.f});
-        scroll->m_contentLayer->setLayout(
+        auto search = geode::TextInput::create({220.f, 32.f}, "Search macros...", "GoogleSans.fnt"_spr);
+        if (auto* bg = search->getChildByType<geode::NineSlice>(0)) {
+            bg->setColor({71, 71, 131});
+            bg->setOpacity(255);
+        }
+        search->setPosition({winSize.width / 2, winSize.height - 55.f});
+        search->setCallback([this](const std::string& text) {
+            this->refreshList(text);
+        });
+        m_mainLayer->addChild(search);
+
+        m_scroll = ScrollLayer::create({600.f, 190.f});
+        m_scroll->setPosition({winSize.width / 2, winSize.height / 2 - 35.f});
+        m_scroll->m_contentLayer->setLayout(
             ColumnLayout::create()
                 ->setAutoScale(false)
                 ->setAxisReverse(true)
                 ->setAutoGrowAxis(true)
                 ->setGap(5.f)
         );
-        m_mainLayer->addChild(scroll);
+        m_mainLayer->addChild(m_scroll);
 
-        scroll->m_contentLayer->addChild(CCNode::create());
+        if (Config::get().get<bool>("ui.show_scrollbars", true)) {
+            auto scrollbar = geode::Scrollbar::create(m_scroll, geode::Scrollbar::Style::Geode);
+            scrollbar->setAnchorPoint({0.5f, 0.5f});
+            scrollbar->setPosition({winSize.width - 8.f, m_scroll->getPositionY()});
+            m_mainLayer->addChild(scrollbar);
+        }
 
-        for (const auto& entry : std::filesystem::directory_iterator(getFolderMacroPath().string())) {
-            if (entry.is_regular_file() && entry.path().extension() == ".re4") {
-                if (GDH::Utils::isOnlyAsciiPath(entry)) {
-                    std::string macroName = entry.path().stem().string();
-                    std::filesystem::path macroPath = entry.path();
-    
-                    auto menu = CCMenu::create();
-                    menu->setContentSize({600.f, 25.f});
-    
-                    auto btnSprite = ButtonSprite::create(macroName.c_str(), 180, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
-                    auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, macroPath](auto) {
-                        auto& engine = GDH::ReplayEngine::get();
-    
-                        engine.replay_name = macroPath.stem().string();
-                        input->setString(engine.replay_name);
-    
-                        this->m_closeBtn->activate();
-                    });
-    
-                    btn->setPosition({300.f, 12.5f});
-                    menu->addChild(btn);
-                    scroll->m_contentLayer->addChild(menu);
+        if (auto it = asp::fs::iterDir(getFolderMacroPath())) {
+            for (auto entry : it.unwrap()) {
+                if (entry.isErr()) continue;
+                const auto& file = entry.unwrap();
+                if (file.isFile() && file.path.extension() == "re4") {
+                    m_macros.push_back(file.path);
                 }
             }
         }
 
-        scroll->m_contentLayer->addChild(CCNode::create());
-
-        scroll->m_contentLayer->updateLayout();
-        scroll->updateLayout();
-        scroll->moveToTop();
+        refreshList("");
         return true;
     }
 public:
@@ -887,10 +914,6 @@ $execute {
                     if (!pathOpt) return;
                     
                     auto selectedPath = *pathOpt;
-                    if (!GDH::Utils::isOnlyAsciiPath(selectedPath.string())) {
-                        GDH::MaterialLayer(FLAlertLayer::create("Import", "Invalid path. Please remove any Cyrillic characters", "OK"))->show();
-                        return;
-                    }
 
                     if (selectedPath.extension() != "re4") {
                         GDH::MaterialLayer(FLAlertLayer::create("Import", "Invalid file format. Only .re4 files are allowed", "OK"))->show();

@@ -4,6 +4,7 @@
 #include <imgui_stdlib.h>
 #include "layout.hpp"
 #include "../../core/utils.hpp"
+#include <asp/fs.hpp>
 #include <json.hpp>
 
 #ifdef GEODE_IS_ANDROID
@@ -232,21 +233,14 @@ namespace ImGuiH {
             json["native"][name] = { color.x, color.y, color.z, color.w };
         }
 
-        std::ofstream outFile(themeFilePath.string());
-        if (outFile.is_open()) {
-            outFile << json.dump(4);
-            outFile.close();
-        }
+        (void)geode::utils::file::writeString(themeFilePath, json.dump(4));
     }
 
     void LoadTheme() {
-        std::ifstream inFile(themeFilePath.string());
-        if (!inFile.is_open()) return;
-        
-        std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
-        inFile.close();
-        
-        nlohmann::json json = nlohmann::json::parse(file_contents, nullptr, false);
+        auto fileRes = geode::utils::file::readString(themeFilePath);
+        if (!fileRes) return;
+
+        nlohmann::json json = nlohmann::json::parse(*fileRes, nullptr, false);
         if (json.is_discarded()) {
             return; 
         }
@@ -476,19 +470,12 @@ namespace ImGuiH {
                         if (!pathOpt) return;
 
                         auto selectedPath = *pathOpt;
-                        if (!GDH::Utils::isOnlyAsciiPath(selectedPath.string())) {
-                            AddPopup("Invalid path. Please remove any Cyrillic characters");
-                            return;
-                        }
-
                         if (selectedPath.extension() != "json") {
                             AddPopup("Invalid file format. Only .json files are allowed");
                             return;
                         }
 
-                        std::error_code ec;
-                        std::filesystem::copy_file(selectedPath.string(), themeFilePath.string(), std::filesystem::copy_options::overwrite_existing, ec);
-                        if (ec) {
+                        if (asp::fs::copy(selectedPath, themeFilePath).isErr()) {
                             AddPopup("Failed to copy theme file");
                             return;
                         }
@@ -516,14 +503,7 @@ namespace ImGuiH {
                         if (!pathOpt) return;
 
                         auto selectedPath = *pathOpt;
-                        if (!GDH::Utils::isOnlyAsciiPath(selectedPath.string())) {
-                            AddPopup("Invalid path. Please remove any Cyrillic characters");
-                            return;
-                        }
-
-                        std::error_code ec;
-                        std::filesystem::copy_file(themeFilePath.string(), selectedPath.string(), std::filesystem::copy_options::overwrite_existing, ec);
-                        if (ec) {
+                        if (asp::fs::copy(themeFilePath, selectedPath).isErr()) {
                             AddPopup("Failed to export theme file");
                             return;
                         }

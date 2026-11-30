@@ -110,6 +110,18 @@ bool HacksLayer::init() {
     m_tabsScrollLayer->moveToTop();
     m_mainLayer->addChild(m_tabsScrollLayer);
 
+    m_tabsScrollbar = geode::Scrollbar::create(m_tabsScrollLayer, geode::Scrollbar::Style::Geode);
+    m_tabsScrollbar->setAnchorPoint({0.5f, 0.5f});
+    m_tabsScrollbar->setPosition({-6.f, m_tabsScrollLayer->getPositionY()});
+    m_mainLayer->addChild(m_tabsScrollbar);
+
+    m_contentScrollbar = geode::Scrollbar::create(m_tabs[m_index]->m_scrollLayer, geode::Scrollbar::Style::Geode);
+    m_contentScrollbar->setAnchorPoint({0.5f, 0.5f});
+    m_contentScrollbar->setPosition({467.f, 130.f});
+    m_mainLayer->addChild(m_contentScrollbar);
+
+    updateScrollbars();
+
     geode::queueInMainThread([&config] {
         if (config.get<bool>("ui.need_update", false) && config.get<bool>("ui.notify_updates", true)) {
             GDH::MaterialLayer(FLAlertLayer::create("A new update is available!", "Please open the Geode menu and download the latest GDH update to get new features and bug fixes", "OK"))->show();
@@ -118,6 +130,12 @@ bool HacksLayer::init() {
     });
 
     return true;
+}
+
+void HacksLayer::updateScrollbars() {
+    bool visible = Config::get().get<bool>("ui.show_scrollbars", true);
+    if (m_tabsScrollbar) m_tabsScrollbar->setVisible(visible);
+    if (m_contentScrollbar) m_contentScrollbar->setVisible(visible);
 }
 
 void HacksLayer::switchTab(int newIndex) {
@@ -129,6 +147,10 @@ void HacksLayer::switchTab(int newIndex) {
 
     for (size_t i = 0; i < m_tabs.size(); i++) {
         m_tabs[i]->setVisible(i == m_index);
+    }
+
+    if (m_contentScrollbar) {
+        m_contentScrollbar->setTarget(m_tabs[m_index]->m_scrollLayer);
     }
 
     for (size_t i = 0; i < m_buttonTabs.size(); i++) {
@@ -162,7 +184,7 @@ bool HacksLayer::isOpened() {
 void HacksLayer::onClose(CCObject* object) {
     auto& config = Config::get();
     config.set<int>("gui_mobile.lastIndexScroll", static_cast<int>(m_tabs[m_index]->m_scrollLayer->m_contentLayer->getPositionY()));
-    config.save(getFileDataPath().string());
+    config.save(getFileDataPath());
     GDH::Labels::Manager::get().save();
 
     Popup::onClose(object);

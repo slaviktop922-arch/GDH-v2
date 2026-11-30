@@ -78,14 +78,16 @@ class $modify(OverlayButtonVisiblityELL, EndLevelLayer) {
     void onRestartCheckpoint(cocos2d::CCObject *sender) {
         EndLevelLayer::onRestartCheckpoint(sender);
 
-        if (Config::get().get<bool>("ui_icon.hide_on_game", true) && !this->m_exiting)
+        // if (Config::get().get<bool>("ui_icon.hide_on_game", true) && !this->m_exiting)
+        if (Config::get().get<bool>("ui_icon.hide_on_game", true))
             OverlayButton::get()->setVisible(false);
     }
 
     void onReplay(cocos2d::CCObject *sender) {
         EndLevelLayer::onRestartCheckpoint(sender);
 
-        if (Config::get().get<bool>("ui_icon.hide_on_game", true) && !this->m_exiting)
+        // if (Config::get().get<bool>("ui_icon.hide_on_game", true) && !this->m_exiting)
+        if (Config::get().get<bool>("ui_icon.hide_on_game", true))
             OverlayButton::get()->setVisible(false);
     }
 };

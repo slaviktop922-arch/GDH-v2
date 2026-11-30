@@ -50,36 +50,39 @@ std::string getFFmpegPath() {
 }
 #endif
 
-void savePreset(const std::filesystem::path& path, const GDH::Recorder& recorder) {
-    std::ofstream file(path);
-    if (!file.is_open()) return;
+void savePreset(asp::fs::PathView path, const GDH::Recorder& recorder) {
+    std::string contents;
+    contents += fmt::format("width={}\n", recorder.width);
+    contents += fmt::format("height={}\n", recorder.height);
+    contents += fmt::format("fps={}\n", recorder.fps);
+    contents += fmt::format("bitrate={}\n", recorder.bitrate);
+    contents += fmt::format("codec={}\n", recorder.codec);
+    contents += fmt::format("extra_args={}\n", recorder.extra_args);
+    contents += fmt::format("vf_args={}\n", recorder.vf_args);
+    contents += fmt::format("audio_args={}\n", recorder.audio_args);
+    contents += fmt::format("record_audio={}\n", recorder.record_audio ? 1 : 0);
 
-    file << "width=" << recorder.width << "\n";
-    file << "height=" << recorder.height << "\n";
-    file << "fps=" << recorder.fps << "\n";
-    file << "bitrate=" << recorder.bitrate << "\n";
-    file << "codec=" << recorder.codec << "\n";
-    file << "extra_args=" << recorder.extra_args << "\n";
-    file << "vf_args=" << recorder.vf_args << "\n";
-    file << "audio_args=" << recorder.audio_args << "\n";
-    file << "record_audio=" << (recorder.record_audio ? 1 : 0) << "\n";
+    (void)geode::utils::file::writeString(path, contents);
 }
 
-void loadPreset(const std::filesystem::path& path, GDH::Recorder& recorder) {
-    std::ifstream file(path);
-    if (!file.is_open()) return;
+void loadPreset(asp::fs::PathView path, GDH::Recorder& recorder) {
+    auto fileRes = geode::utils::file::readString(path);
+    if (!fileRes) return;
 
+    std::istringstream stream(*fileRes);
     std::string line;
-    while (std::getline(file, line)) {
+    while (std::getline(stream, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+
         auto pos = line.find('=');
         if (pos == std::string::npos) continue;
 
         std::string key = line.substr(0, pos);
         std::string val = line.substr(pos + 1);
 
-        if (key == "width") recorder.width = std::stoi(val);
-        else if (key == "height") recorder.height = std::stoi(val);
-        else if (key == "fps") recorder.fps = std::stoi(val);
+        if (key == "width") recorder.width = geode::utils::numFromString<int>(val).unwrapOr(recorder.width);
+        else if (key == "height") recorder.height = geode::utils::numFromString<int>(val).unwrapOr(recorder.height);
+        else if (key == "fps") recorder.fps = geode::utils::numFromString<int>(val).unwrapOr(recorder.fps);
         else if (key == "bitrate") recorder.bitrate = val;
         else if (key == "codec") recorder.codec = val;
         else if (key == "extra_args") recorder.extra_args = val;
@@ -114,14 +117,8 @@ void drawRecorderInterface() {
     auto& recorder = GDH::Recorder::get();
     if (ImGuiH::Checkbox("Record##Recorder", &recorder.enabled)) {
         if (recorder.enabled) {
-            if (GDH::Utils::isOnlyAsciiPath(folder.string())) {
-                recorder.compile_command();
-                recorder.start();
-            }
-            else {
-                recorder.enabled = false;
-                ImGuiH::AddPopup("Invalid path to the showcase folder. Please remove any Cyrillic characters");
-            }
+            recorder.compile_command();
+            recorder.start();
         }
         else {
             recorder.stop();
@@ -265,15 +262,17 @@ void drawRecorderInterface() {
     ImGui::Separator();
 
     static std::string customPresetName = "";
-    static std::vector<std::filesystem::path> presetFiles;
+    static std::vector<asp::fs::Path> presetFiles;
     static bool presetsNeedRefresh = true;
 
     if (presetsNeedRefresh) {
         presetFiles.clear();
-        if (asp::fs::exists(getFolderPresetsPath())) {
-            for (const auto& entry : std::filesystem::directory_iterator(getFolderPresetsPath().string())) {
-                if (entry.is_regular_file() && entry.path().extension() == ".preset") {
-                    presetFiles.push_back(entry.path());
+        if (auto it = asp::fs::iterDir(getFolderPresetsPath())) {
+            for (auto entry : it.unwrap()) {
+                if (entry.isErr()) continue;
+                const auto& file = entry.unwrap();
+                if (file.isFile() && file.path.extension() == "preset") {
+                    presetFiles.push_back(file.path);
                 }
             }
         }
@@ -288,7 +287,7 @@ void drawRecorderInterface() {
     if (ImGuiH::Button("Save Preset") && !customPresetName.empty()) {
         (void)asp::fs::createDir(getFolderPresetsPath());
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
-        savePreset(path.string(), recorder);
+        savePreset(path, recorder);
         presetsNeedRefresh = true;
     }
 
@@ -297,7 +296,7 @@ void drawRecorderInterface() {
     if (ImGuiH::Button("Load Preset") && !customPresetName.empty()) {
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
         if (asp::fs::exists(path)) {
-            loadPreset(path.string(), recorder);
+            loadPreset(path, recorder);
         }
     }
 
@@ -315,7 +314,7 @@ void drawRecorderInterface() {
 
     if (!presetFiles.empty()) {
         for (const auto& path : presetFiles) {
-            std::string name = path.stem().string();
+            std::string name = std::string(path.stem().value_or(""));
 
             if (ImGuiH::Button(name.c_str())) {
                 customPresetName = name;
@@ -746,13 +745,9 @@ void GDH::UI::drawMacroEditor() {
                         if (!pathOpt) return;
 
                         auto selectedPath = *pathOpt;
-                        if (!GDH::Utils::isOnlyAsciiPath(selectedPath.string())) {
-                            ImGuiH::AddPopup("Invalid path. Please remove non-ASCII characters");
-                            return;
-                        }
 
-                        std::ifstream file(selectedPath.string());
-                        if (!file.is_open()) {
+                        auto fileRes = geode::utils::file::readString(selectedPath);
+                        if (!fileRes) {
                             ImGuiH::AddPopup("Failed to open file for reading");
                             return;
                         }
@@ -763,8 +758,9 @@ void GDH::UI::drawMacroEditor() {
                         auto& inputs = engine.get_input_frames();
                         inputs.clear();
 
+                        std::istringstream stream(*fileRes);
                         std::string line;
-                        while (std::getline(file, line)) {
+                        while (std::getline(stream, line)) {
                             if (line.empty()) continue;
                             std::stringstream ss(line);
                             
@@ -782,7 +778,6 @@ void GDH::UI::drawMacroEditor() {
                             }
                         }
 
-                        file.close();
                         selected_index = inputs.empty() ? -1 : 0;
                         request_scroll = true;
                         ImGuiH::AddPopup("Macro imported successfully!");
@@ -805,27 +800,24 @@ void GDH::UI::drawMacroEditor() {
                         if (!pathOpt) return;
 
                         auto selectedPath = *pathOpt;
-                        if (!GDH::Utils::isOnlyAsciiPath(selectedPath.string())) {
-                            ImGuiH::AddPopup("Invalid path. Please remove non-ASCII characters");
-                            return;
-                        }
-
-                        std::ofstream file(selectedPath.string());
-                        if (!file.is_open()) {
-                            ImGuiH::AddPopup("Failed to open file for writing");
-                            return;
-                        }
 
                         auto& engine = GDH::ReplayEngine::get();
                         const auto& inputs = engine.get_input_frames();
 
+                        std::string contents;
                         for (const auto& f : inputs) {
-                            file << static_cast<int64_t>(f.frame) << " " 
-                                << (f.down ? 1 : 0) << " " 
-                                << (f.isPlayer2 ? 1 : 0) << "\n";
+                            contents += fmt::format("{} {} {}\n",
+                                static_cast<int64_t>(f.frame),
+                                f.down ? 1 : 0,
+                                f.isPlayer2 ? 1 : 0
+                            );
                         }
 
-                        file.close();
+                        if (!geode::utils::file::writeString(selectedPath, contents)) {
+                            ImGuiH::AddPopup("Failed to open file for writing");
+                            return;
+                        }
+
                         ImGuiH::AddPopup("Macro exported successfully!");
                     }
                 );
@@ -849,7 +841,8 @@ $execute {
     window.setCustomWindowImGui([&config, &gui, &layout, &engine] {
         using namespace GDH;
 
-        static std::vector<std::filesystem::path> replay_list;
+        static std::vector<asp::fs::Path> replay_list;
+        static std::string replaySearch;
         static bool isProSettingsOpen = true;
 
         if (ImGuiH::RadioButton("Disable", engine.mode == state::disable)) {
@@ -899,14 +892,16 @@ $execute {
 
         if (ImGuiH::ArrowButton("##replay_select", ImGuiDir_Down)) {
             replay_list.clear();
-            for (const auto& entry : std::filesystem::directory_iterator(getFolderMacroPath().string())) {
-                if (entry.is_regular_file()) {
-                    if (entry.path().extension() == ".re4") {
-                        if (GDH::Utils::isOnlyAsciiPath(entry)) 
-                            replay_list.push_back(entry);
+            if (auto it = asp::fs::iterDir(getFolderMacroPath())) {
+                for (auto entry : it.unwrap()) {
+                    if (entry.isErr()) continue;
+                    const auto& file = entry.unwrap();
+                    if (file.isFile() && file.path.extension() == "re4") {
+                        replay_list.push_back(file.path);
                     }
                 }
             }
+            replaySearch.clear();
             ImGui::OpenPopup("Select Replay");
         }
         
@@ -1032,14 +1027,21 @@ $execute {
             auto glow_out = ImGui::ColorConvertFloat4ToU32(ImGuiH::colorTable[ImGuiH::Glow_Popup_Out]);
 
             ImGuiH::GlowWindow(glow_in, glow_out, layout.multipleScale(250.f));
+            ImGui::SetNextItemWidth(-1.f);
+            ImGui::InputTextWithHint("##replay_search", "Search macros...", &replaySearch);
+            ImGui::Spacing();
             if (ImGui::BeginChild("Replay List", {layout.multipleScale(400.f), layout.multipleScale(500.f)})) {
+                auto query = geode::utils::string::toLower(replaySearch);
                 for (const auto& replay : replay_list)
                 {
-                    std::string filename_str = replay.filename().string();
+                    std::string filename_str = replay.filename().value_or("").string();
+                    if (!query.empty() && !geode::utils::string::contains(geode::utils::string::toLower(filename_str), query)) {
+                        continue;
+                    }
                     
                     if (ImGuiH::Button(filename_str.c_str(), {ImGui::GetContentRegionAvail().x, 0.0f}))
                     {
-                        engine.replay_name = replay.stem().string();
+                        engine.replay_name = std::string(replay.stem().value_or(""));
                         ImGui::CloseCurrentPopup();
                     }
                 }

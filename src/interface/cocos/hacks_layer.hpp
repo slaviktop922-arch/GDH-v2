@@ -13,9 +13,12 @@ private:
     int m_lastIndexScroll = -1;
 
     geode::ScrollLayer* m_tabsScrollLayer = nullptr;
+    geode::Scrollbar* m_tabsScrollbar = nullptr;
+    geode::Scrollbar* m_contentScrollbar = nullptr;
 
     void switchTab(int newIndex);
 public:
+    void updateScrollbars();
     ~HacksLayer();
 
     static HacksLayer* create();

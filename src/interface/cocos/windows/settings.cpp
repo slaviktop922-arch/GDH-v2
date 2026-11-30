@@ -33,6 +33,12 @@ $execute {
             }
         });
 
+        tab->addConfigToggle("Show scrollbars", "ui.show_scrollbars", true, [](bool enabled) {
+            if (HacksLayer::isOpened()) {
+                HacksLayer::get()->updateScrollbars();
+            }
+        });
+
         tab->addSeparator();
 
         tab->addConfigButton("Disable cheating hacks", []() {

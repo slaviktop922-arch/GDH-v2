@@ -1,5 +1,5 @@
 {
-	"geode": "6.0.0",
+	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
 		"android": "2.2091"
@@ -23,7 +23,8 @@
 		"fonts": {
             "GoogleSans": {
                 "path": "res/GoogleSans-Regular.ttf",
-                "size": 80
+                "size": 80,
+				"charset": "32-126,1024-1279,8226"
             }
         }
 	},

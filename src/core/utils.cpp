@@ -344,7 +344,12 @@ uintptr_t GDH::Utils::PatternScan(uintptr_t base, uintptr_t scanSize, const std:
         }
         else {
             std::string byteStr = signature.substr(i, 2);
-            patternData.push_back({ false, static_cast<uint8_t>(std::stoul(byteStr, nullptr, 16)) });
+            auto byte = geode::utils::numFromString<uint8_t>(byteStr, 16);
+            if (!byte) {
+                geode::log::warn("invalid pattern byte '{}' in signature", byteStr);
+                return 0;
+            }
+            patternData.push_back({ false, byte.unwrap() });
             i++;
         }
     }
@@ -369,13 +374,6 @@ uintptr_t GDH::Utils::PatternScan(uintptr_t base, uintptr_t scanSize, const std:
     }
 
     return 0;
-}
-
-bool GDH::Utils::isOnlyAsciiPath(const std::filesystem::path& p) {
-    auto u8str = p.u8string();
-    return std::all_of(u8str.begin(), u8str.end(), [](char8_t c) {
-        return static_cast<unsigned char>(c) <= 127;
-    });
 }
 
 void GDH::Utils::checkModUpdate(geode::Function<void(bool)> callback) {

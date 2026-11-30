@@ -3,8 +3,6 @@
 #include <map>
 #include <string>
 #include <json.hpp>
-#include <fstream>
-#include <filesystem>
 #include <unordered_map>
 #include <variant>
 #include <type_traits>
@@ -83,27 +81,23 @@ public:
         }
     }
 
-    void load(const std::filesystem::path& filepath) {
-        std::ifstream inFile(filepath);
-        if (inFile.is_open()) {
-            std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
+    void load(asp::fs::PathView filepath) {
+        auto fileRes = geode::utils::file::readString(filepath);
+        if (!fileRes) return;
 
-            nlohmann::json json = nlohmann::json::parse(file_contents, nullptr, false);
-            if (json.is_discarded()) {
-                return;
-            }
-
-            loadFromJson(json);
-            inFile.close();
+        nlohmann::json json = nlohmann::json::parse(*fileRes, nullptr, false);
+        if (json.is_discarded()) {
+            return;
         }
+
+        loadFromJson(json);
     }
 
-    void save(const std::filesystem::path& filepath) const {
-        std::ofstream outFile(filepath);
-        if (outFile.is_open()) {
-            outFile << constructJson().dump(4, ' ', false, nlohmann::json::error_handler_t::replace);
-            outFile.close();
-        }
+    void save(asp::fs::PathView filepath) const {
+        (void)geode::utils::file::writeString(
+            filepath,
+            constructJson().dump(4, ' ', false, nlohmann::json::error_handler_t::replace)
+        );
     }
 
     template <typename T> requires is_valid_type<T>
@@ -125,7 +119,7 @@ public:
             CheckDir(getFolderShowcasesPath());
             CheckDir(getFolderPresetsPath());
 
-            this->load(getFileDataPath().string());
+            this->load(getFileDataPath());
             inited = true;
         }
 

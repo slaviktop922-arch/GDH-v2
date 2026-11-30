@@ -65,7 +65,7 @@ void AudioRecorder::stop() {
     m_masterGroup->setPaused(false);
 
     #ifdef GEODE_IS_WINDOWS
-    std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
     save_to_wav(folder / audio_name);
     #endif
 }
@@ -99,7 +99,7 @@ void AudioRecorder::wait_for_audio(double dt) {
     }
 }
 
-void AudioRecorder::save_to_wav(const std::filesystem::path& filename) {
+void AudioRecorder::save_to_wav(asp::fs::PathView filename) {
     std::lock_guard<std::mutex> lock(m_lock);
     if (m_data.empty()) return;
 
@@ -107,10 +107,17 @@ void AudioRecorder::save_to_wav(const std::filesystem::path& filename) {
     FMODAudioEngine::sharedEngine()->m_system->getSoftwareFormat(&sampleRate, nullptr, &channels);
     if (sampleRate == 0 || channels == 0) return;
 
-    std::filesystem::create_directories(filename.parent_path());
+    if (auto parent = filename.parent()) {
+        (void)asp::fs::createDirAll(*parent);
+    }
 
-    std::ofstream outFile(filename, std::ios::binary);
-    if (!outFile.is_open()) return;
+    auto fileRes = asp::fs::File::create(filename);
+    if (!fileRes) return;
+    auto file = std::move(fileRes).unwrap();
+
+    auto writeRaw = [&file](const void* ptr, size_t size) {
+        return file.writeAll(std::span<const uint8_t>(static_cast<const uint8_t*>(ptr), size)).isOk();
+    };
 
     struct WavHeader {
         char chunkId[4] = {'R', 'I', 'F', 'F'};
@@ -136,6 +143,6 @@ void AudioRecorder::save_to_wav(const std::filesystem::path& filename) {
     header.subchunk2Size = static_cast<uint32_t>(m_data.size() * sizeof(float));
     header.chunkSize = 36 + header.subchunk2Size;
 
-    outFile.write(reinterpret_cast<const char*>(&header), sizeof(header));
-    outFile.write(reinterpret_cast<const char*>(m_data.data()), m_data.size() * sizeof(float));
+    writeRaw(&header, sizeof(header));
+    writeRaw(m_data.data(), m_data.size() * sizeof(float));
 }

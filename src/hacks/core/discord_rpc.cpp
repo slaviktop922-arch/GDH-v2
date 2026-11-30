@@ -113,6 +113,14 @@ public:
     DiscordManager(const DiscordManager&) = delete;
     DiscordManager& operator=(const DiscordManager&) = delete;
 
+    // i hope that fixes unloading crash
+    ~DiscordManager() {
+        m_running = false;
+        if (m_thread.joinable()) {
+            m_thread.detach();
+        }
+    }
+
     void start() {
         if (m_running) return;
         m_running = true;

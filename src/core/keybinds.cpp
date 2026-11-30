@@ -96,10 +96,10 @@ void Keybinds::rebuildCache() {
 }
 
 void Keybinds::load() {
-    std::ifstream file(getKeybindsDataPath().string());
-    if (!file.is_open()) return;
+    auto fileRes = geode::utils::file::readString(getKeybindsDataPath());
+    if (!fileRes) return;
 
-    nlohmann::json jsonObject = nlohmann::json::parse(file, nullptr, false);
+    nlohmann::json jsonObject = nlohmann::json::parse(*fileRes, nullptr, false);
     if (jsonObject.is_discarded()) return;
 
     if (jsonObject.contains("_custom_actions") && jsonObject["_custom_actions"].is_object()) {
@@ -129,9 +129,6 @@ void Keybinds::load() {
 }
 
 void Keybinds::save() const {
-    std::ofstream file(getKeybindsDataPath().string());
-    if (!file.is_open()) return;
-
     nlohmann::json jsonObject = nlohmann::json::object();
     
     for (auto& window : Gui::get().getWindows()) {
@@ -158,7 +155,7 @@ void Keybinds::save() const {
     }
     jsonObject["_custom_actions"] = customJson;
 
-    file << jsonObject.dump(4);
+    (void)geode::utils::file::writeString(getKeybindsDataPath(), jsonObject.dump(4));
 }
 
 void Keybinds::startRecording(const std::string& windowName, const std::string& hackName) { 

@@ -286,15 +286,12 @@ void Manager::save() {
             obj[cornerIndice].push_back(labelObj);
         }
     }
-    std::ofstream outFile(getLabelsDataPath().string());
-    if (outFile.is_open()) {
-        outFile << obj.dump(4);
-    }
+    (void)geode::utils::file::writeString(getLabelsDataPath(), obj.dump(4));
 }
 
 void Manager::load() {
-    std::ifstream inFile(getLabelsDataPath().string());
-    if (!inFile.is_open()) return;
+    auto fileRes = geode::utils::file::readString(getLabelsDataPath());
+    if (!fileRes) return;
 
     labels.clear();
     labels[Corner::Top_Left] = {};
@@ -307,10 +304,7 @@ void Manager::load() {
     labels[Corner::Bottom_Center] = {};
     labels[Corner::Bottom_Right] = {};
     
-    std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
-    inFile.close();
-    
-    nlohmann::json obj = nlohmann::json::parse(file_contents, nullptr, false);
+    nlohmann::json obj = nlohmann::json::parse(*fileRes, nullptr, false);
     if (obj.is_discarded()) {
         return;
     }
