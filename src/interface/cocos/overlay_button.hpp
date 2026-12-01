@@ -7,6 +7,7 @@ class OverlayButton : public cocos2d::CCMenu {
     cocos2d::CCPoint m_target;
     float m_scale = 0.60f;
     bool m_moved = false;
+    bool m_requestedVisible = true;
 
     bool init(const char* file);
     void update(float dt) override;
@@ -21,11 +22,14 @@ class OverlayButton : public cocos2d::CCMenu {
     void registerWithTouchDispatcher() override;
 
 public:
+    ~OverlayButton();
+
     static OverlayButton* instance;
     static OverlayButton* create(const char* file);
     static OverlayButton* get(const char* file = "GDH_buttonUI.png"_spr);
     void setCallback(geode::Function<void()>&& cb) { m_callback = std::move(cb); }
     void setVisible(bool visible) override;
+    void refreshVisibility();
     
     void setSizeScale(float scale);
     float getSizeScale() const { return m_scale; }

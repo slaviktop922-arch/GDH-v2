@@ -8,6 +8,12 @@ using namespace geode::prelude;
 
 OverlayButton* OverlayButton::instance = nullptr;
 
+OverlayButton::~OverlayButton() {
+    if (instance == this) {
+        instance = nullptr;
+    }
+}
+
 OverlayButton* OverlayButton::create(const char* file) {
     auto* ret = new OverlayButton();
     if (ret->init(file)) { ret->autorelease(); return ret; }
@@ -60,8 +66,15 @@ void OverlayButton::setSizeScale(float scale) {
 }
 
 void OverlayButton::setVisible(bool visible) {
+    m_requestedVisible = visible;
+    Config::get().set<bool>("ui_icon.visible", visible);
+
+    if (Config::get().get<bool>("ui_icon.gesture_open", false)) {
+        visible = false;
+    }
+
     if (isVisible() == visible) return;
-    
+
     CCMenu::setVisible(visible);
 
     if (auto dispatcher = CCDirector::sharedDirector()->getTouchDispatcher()) {
@@ -71,8 +84,10 @@ void OverlayButton::setVisible(bool visible) {
             dispatcher->removeDelegate(this);
         }
     }
+}
 
-    Config::get().set<bool>("ui_icon.visible", visible);
+void OverlayButton::refreshVisibility() {
+    setVisible(m_requestedVisible);
 }
 
 void OverlayButton::update(float dt) {
@@ -132,7 +147,9 @@ void OverlayButton::savePos() {
 }
 
 void OverlayButton::registerWithTouchDispatcher() {
-    CCTouchDispatcher::get()->addTargetedDelegate(this, -1000, true);
+    if (isVisible()) {
+        CCTouchDispatcher::get()->addTargetedDelegate(this, -1000, true);
+    }
 }
 
 #ifdef GEODE_IS_MOBILE

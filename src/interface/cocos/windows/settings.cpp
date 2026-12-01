@@ -27,6 +27,16 @@ $execute {
         tab->addSeparator();
         tab->prepareNewRow();
 
+        tab->addConfigToggle("2-finger swipe to open", "ui_icon.gesture_open", false, [](bool) {
+            if (OverlayButton::instance) {
+                OverlayButton::instance->refreshVisibility();
+            }
+        });
+        tab->addText("*hides the icon while enabled (swipe down to up)", 0.45f);
+
+        tab->addSeparator();
+        tab->prepareNewRow();
+
         tab->addConfigToggle("Notify about updates", "ui.notify_updates", true, [](bool enabled) {
             if (!enabled) {
                 GDH::MaterialLayer(FLAlertLayer::create("Important", "Even if you turn off update popup, please keep GDH updated\n\nIt's still in beta, so updating helps avoid bugs and issues from older versions :(", "OK"))->show();

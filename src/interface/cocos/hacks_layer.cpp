@@ -6,7 +6,9 @@
 HacksLayer* HacksLayer::instance = nullptr;
 
 HacksLayer::~HacksLayer() {
-    instance = nullptr;
+    if (instance == this) {
+        instance = nullptr;
+    }
 }
 
 bool HacksLayer::init() {
@@ -21,8 +23,32 @@ bool HacksLayer::init() {
 
     auto& windows = gui.getWindows();
 
+    // hide popup's close button
     m_closeBtn->setVisible(false);
-    
+
+    // creating own close button
+    auto close_menu = CCMenu::create();
+    close_menu->setID("close-btn"_spr);
+    close_menu->setPosition({0.f, 0.f});
+
+    auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+    closeBtn->setScale(0.6f);
+
+    auto closeBtnClick = CCMenuItemExt::createSpriteExtra(closeBtn, [this](CCMenuItemSpriteExtra*) {
+        this->onClose(nullptr);
+    });
+
+    closeBtnClick->setAnchorPoint({0.f, 1.f});
+
+    auto win = CCDirector::get();
+    closeBtnClick->setPosition({win->getScreenLeft() + 3.f, win->getScreenTop() - 3.f});
+
+    closeBtnClick->setOpacity(0);
+    closeBtnClick->runAction(CCFadeTo::create(0.15f, 255));
+
+    close_menu->addChild(closeBtnClick);
+    addChild(close_menu);
+
     auto version = geode::Label::create(geode::Mod::get()->getVersion().toVString(), "GoogleSans.fnt"_spr);
     version->setAnchorPoint({1.f, 0.f});
     version->setScale(0.5f);
@@ -188,5 +214,7 @@ void HacksLayer::onClose(CCObject* object) {
     GDH::Labels::Manager::get().save();
 
     Popup::onClose(object);
-    instance = nullptr;
+    if (instance == this) {
+        instance = nullptr;
+    }
 }
