@@ -29,6 +29,8 @@ namespace GDH { namespace Layout {
         
         bool applyWindowTransform(const std::string& name);
 
+        void setLocked(bool locked);
+
         float multipleScale(float value) const { return value * m_scale; }
         
         WindowInfo* getWindowInfo(const std::string& name);        
@@ -42,6 +44,7 @@ namespace GDH { namespace Layout {
         float getMaxWidthInColumn(const std::vector<std::string>& column);
         float getColumnHeight(const std::vector<std::string>& column);
         void calculateWindowPositions();
+        bool applyLockedWindowTransform(const std::string& name);
 
     private:
         enum class Stage {
@@ -59,6 +62,7 @@ namespace GDH { namespace Layout {
 
         
         bool m_isBaseCollected = false;
+        bool m_lockWindowsEnabled = false;
         float m_scale = 1.0f;
         
         const float PADDING_X = 10.0f;

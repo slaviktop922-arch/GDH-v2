@@ -1,6 +1,7 @@
 #include "layout.hpp"
 #include "widgetH.hpp"
 #include <imgui.h>
+#include <imgui_internal.h>
 #include "../../core/config.hpp"
 
 void GDH::Layout::Manager::setLayout(const std::vector<std::vector<std::string>>& layout) {
@@ -55,7 +56,39 @@ bool GDH::Layout::Manager::applyWindowTransform(const std::string& name) {
             return true;
         }
     }
+
+    if (m_lockWindowsEnabled && m_stage == Stage::Idle) {
+        return applyLockedWindowTransform(name);
+    }
+
     return false;
+}
+
+void GDH::Layout::Manager::setLocked(bool locked) {
+    m_lockWindowsEnabled = locked;
+}
+
+bool GDH::Layout::Manager::applyLockedWindowTransform(const std::string& name) {
+    WindowInfo* target = findWindow(name);
+    ImGuiWindow* window = ImGui::FindWindowByName(name.c_str());
+    if (!target || !window || window->Collapsed || window->Hidden) return false;
+
+    ImGuiContext& g = *ImGui::GetCurrentContext();
+    const bool held = ImGui::IsMouseDown(ImGuiMouseButton_Left) && (
+        (g.MovingWindow && g.MovingWindow->RootWindow == window) ||
+        window->ResizeBorderHeld != -1 ||
+        g.ActiveId == ImGui::GetWindowResizeCornerID(window, 0) ||
+        g.ActiveId == ImGui::GetWindowResizeCornerID(window, 1));
+
+    if (held) return false;
+
+    float t = 1.f - std::exp(-ImGui::GetIO().DeltaTime * 14.f);
+    ImVec2 targetPos(target->x, target->y);
+    ImVec2 targetSize(target->w, target->h + 3.f);
+
+    ImGui::SetNextWindowPos(ImLerp(window->Pos, targetPos, t), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImLerp(window->SizeFull, targetSize, t), ImGuiCond_Always);
+    return true;
 }
 
 bool GDH::Layout::Manager::isCollecting() {

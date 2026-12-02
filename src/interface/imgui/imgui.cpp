@@ -192,6 +192,12 @@ void SettingsRender() {
         ToggleUI();
     }
 
+    bool lock_windows = config.get<bool>("gui::lock_windows", true);
+    if (ImGuiH::Checkbox("Lock Windows", &lock_windows)) {
+        config.set<bool>("gui::lock_windows", lock_windows);
+        layoutManager.setLocked(lock_windows);
+    }
+
     bool notify_updates = config.get<bool>("ui.notify_updates", true);
     if (ImGuiH::Checkbox("Notify about updates", &notify_updates)) {
         config.set<bool>("ui.notify_updates", notify_updates);
@@ -577,6 +583,7 @@ void RenderMain() {
     else {
         layoutManager.setLayout(g_layout);
         layoutManager.setFixedWindowSizeInfo(g_fixedWindowSizes);
+        layoutManager.setLocked(config.get<bool>("gui::lock_windows", true));
 
         layoutManager.startCollecting();
         g_inited = true;

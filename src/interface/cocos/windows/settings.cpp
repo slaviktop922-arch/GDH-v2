@@ -13,10 +13,10 @@ $execute {
 
     window.setCustomWindowCocos([&config, &gui](cocos2d::CCNode* node) {
         auto tab = static_cast<HacksTab*>(node);
-        tab->addConfigFloatInput("Icon Size (0.5 - 3)", "ui_icon.scale", 0.5f, 0.25f, 3.f, [](float val) {
+        tab->addConfigFloatInput("Icon Size (0.5 - 3)", "ui_icon.scale", 0.5f, 0.5f, 3.f, [](float val) {
             OverlayButton::get()->setSizeScale(val);
         });
-        tab->addConfigFloatInput("Min Opacity (0.25 - 1.f)", "ui_icon.minOpacity", 0.8f);
+        tab->addConfigFloatInput("Min Opacity (0.25 - 1.f)", "ui_icon.minOpacity", 0.8f, 0.25f, 1.f);
         
         tab->addSeparator();
         tab->prepareNewRow();
@@ -33,6 +33,11 @@ $execute {
             }
         });
         tab->addText("*hides the icon while enabled (swipe down to up)", 0.45f);
+
+        tab->addSeparator();
+        tab->prepareNewRow();
+
+        tab->addConfigToggle("Hide Close Button", "ui.hide_close_btn", false);
 
         tab->addSeparator();
         tab->prepareNewRow();
