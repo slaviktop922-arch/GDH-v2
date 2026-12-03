@@ -1,3 +1,4 @@
+#include "gui.hpp"
 #include "labels.hpp"
 #include "utils.hpp"
 #include "replayEngine.hpp"
@@ -67,6 +68,21 @@ static cocos2d::CCPoint getCornerPos(Corner corner, float cornerPadding, const c
         case Corner::Bottom_Right:  return {winSize.width - cornerPadding, cornerPadding + labelsHeight - y};
     }
     return {0, 0};
+}
+
+static int getDecimalPoints() {
+    bool accuratePercentageEnabled = GDH::Gui::get().getWindow("Cosmetic").findHackByName("Accurate Percentage").getEnabled();
+    bool decimalPercentage = GameManager::get()->getGameVariable(GameVar::PercentageDecimals);
+    int decimal_points = 0;
+
+    if (decimalPercentage && !accuratePercentageEnabled) {
+        decimal_points = 2;
+    }
+    else if (accuratePercentageEnabled) {
+        decimal_points = Config::get().get<int>("cosmetic.accurate_percentage::demicals", 2);
+    }
+
+    return decimal_points;
 }
 
 $execute {
@@ -189,21 +205,138 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
             return false;
         }
 
-        int decimal_points = 0;
-        if (var_name.starts_with("best_run:")) {
-            var_name.remove_prefix(9);
-            auto parsed = geode::utils::numFromString<int>(var_name, 10);
-            if (parsed.ok()) decimal_points = *parsed;
+        auto& mgr = GDH::Labels::Manager::get();
+        std::vector<Run> bestRuns;
+        bestRuns.reserve(mgr.m_bestFrom0.size() + mgr.m_bestStartPosRuns.size() + mgr.m_bestCheckpointsRuns.size());
+
+        bestRuns.insert(bestRuns.end(), mgr.m_bestFrom0.begin(), mgr.m_bestFrom0.end());
+        bestRuns.insert(bestRuns.end(), mgr.m_bestStartPosRuns.begin(), mgr.m_bestStartPosRuns.end());
+        bestRuns.insert(bestRuns.end(), mgr.m_bestCheckpointsRuns.begin(), mgr.m_bestCheckpointsRuns.end());
+
+        for (size_t i = 0; i < bestRuns.size();) {
+            bool covered = std::any_of(bestRuns.begin(), bestRuns.end(), [bestRun = bestRuns[i]](const Run& run) {
+                bool contains = run.start <= bestRun.start && run.end >= bestRun.end;
+                bool extendsFurther = run.start < bestRun.start || run.end > bestRun.end;
+
+                return contains && (extendsFurther || &run < &bestRun);
+            });
+
+            if (covered) bestRuns.erase(bestRuns.begin() + i);
+            else i++;
+        }
+
+        if (bestRuns.empty()) {
+            stream.append("N/A");
+        } else {
+            int decimal_points = getDecimalPoints();
+            
+            std::sort(bestRuns.begin(), bestRuns.end(), [](const Run& a, const Run& b) {
+                return a.end - a.start > b.end - b.start;
+            });
+
+            int runsCount = 1;
+            if (var_name.contains(":")) {
+                var_name.remove_prefix(9);
+                auto parsed = geode::utils::numFromString<int>(var_name, 10);
+                if (parsed.isOk()) {
+                    runsCount = std::clamp<int>(parsed.unwrap(), runsCount, bestRuns.size());
+                }
+            }
+
+            for (size_t i = 0; i < runsCount; ++i) {
+                const auto& run = bestRuns[i];
+                if (run.start == 0.0f) {
+                    stream.append(fmt::format("{:.{}f}%", run.end, decimal_points));
+                }
+                else {
+                    stream.append(fmt::format("{:.{}f}%-{:.{}f}%", run.start, decimal_points, run.end, decimal_points));
+                }
+
+                if (i + 1 < runsCount) {
+                    stream.append(", ");
+                }
+            }
+        }
+    } else if (var_name == "best_from_0") {
+        if (pl && pl->m_level && pl->m_level->isPlatformer()) {
+            return false;
         }
 
         auto& mgr = GDH::Labels::Manager::get();
-        if (mgr.m_bestRuns.empty()) {
+        if (mgr.m_bestFrom0.empty()) {
             stream.append("N/A");
         } else {
-            for (size_t i = 0; i < mgr.m_bestRuns.size(); ++i) {
-                const auto& run = mgr.m_bestRuns[i];
+            int decimal_points = getDecimalPoints();
+
+            std::sort(mgr.m_bestFrom0.begin(), mgr.m_bestFrom0.end(), [](const Run& a, const Run& b) {
+                return a.end < b.end;
+            });
+
+            const auto& bestRun = mgr.m_bestFrom0.back();
+            stream.append(fmt::format("{:.{}f}%", bestRun.end, decimal_points));
+        }
+    } else if (var_name == "best_practice" || var_name.starts_with("best_practice:")) {
+        if (pl && pl->m_level && pl->m_level->isPlatformer()) {
+            return false;
+        }
+
+        auto& mgr = GDH::Labels::Manager::get();
+        if (mgr.m_bestCheckpointsRuns.empty()) {
+            stream.append("N/A");
+        } else {
+            int decimal_points = getDecimalPoints();
+
+            int runsCount = 1;
+            if (var_name.contains(":")) {
+                var_name.remove_prefix(14);
+                auto parsed = geode::utils::numFromString<int>(var_name, 10);
+                if (parsed.isOk()) {
+                    runsCount = std::clamp<int>(parsed.unwrap(), runsCount, mgr.m_bestCheckpointsRuns.size());
+                }
+            }
+
+            std::sort(mgr.m_bestCheckpointsRuns.begin(), mgr.m_bestCheckpointsRuns.end(), [](const Run& a, const Run& b) {
+                return a.end - a.start > b.end - b.start;
+            });
+
+            for (size_t i = 0; i < runsCount; ++i) {
+                const auto& run = mgr.m_bestCheckpointsRuns[i];
                 stream.append(fmt::format("{:.{}f}%-{:.{}f}%", run.start, decimal_points, run.end, decimal_points));
-                if (i + 1 < mgr.m_bestRuns.size()) {
+
+                if (i + 1 < runsCount) {
+                    stream.append(", ");
+                }
+            }
+        }
+    } else if (var_name == "best_startpos" || var_name.starts_with("best_startpos:")) {
+        if (pl && pl->m_level && pl->m_level->isPlatformer()) {
+            return false;
+        }
+
+        auto& mgr = GDH::Labels::Manager::get();
+        if (mgr.m_bestStartPosRuns.empty()) {
+            stream.append("N/A");
+        } else {
+            int decimal_points = getDecimalPoints();
+
+            int runsCount = 1;
+            if (var_name.contains(":")) {
+                var_name.remove_prefix(14);
+                auto parsed = geode::utils::numFromString<int>(var_name, 10);
+                if (parsed.isOk()) {
+                    runsCount = std::clamp<int>(parsed.unwrap(), runsCount, mgr.m_bestStartPosRuns.size());
+                }
+            }
+
+            std::sort(mgr.m_bestStartPosRuns.begin(), mgr.m_bestStartPosRuns.end(), [](const Run& a, const Run& b) {
+                return a.end - a.start > b.end - b.start;
+            });
+
+            for (size_t i = 0; i < runsCount; ++i) {
+                const auto& run = mgr.m_bestStartPosRuns[i];
+                stream.append(fmt::format("{:.{}f}%-{:.{}f}%", run.start, decimal_points, run.end, decimal_points));
+
+                if (i + 1 < runsCount) {
                     stream.append(", ");
                 }
             }
@@ -348,6 +481,9 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         cocos2d::CCMenu* labelsMenu = nullptr;
         std::unordered_map<Corner, std::vector<geode::Label*>> labelObjs;
         float startPercent = 0.0f;
+        bool isPracticeRun = false;
+        bool isStartPosRun = false;
+        geode::Ref<CheckpointObject> spawnCheckpoint;
 
         ~Fields() {
             GDH::Labels::Manager::get().resetBestRun();
@@ -393,7 +529,8 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         auto fields = m_fields.self();
         if (!m_level || !m_level->isPlatformer()) {
             float currentEnd = GDH::Utils::getRealProgress(this);
-            GDH::Labels::Manager::get().updateBestRun(fields->startPercent, currentEnd);
+            auto progressType = fields->isPracticeRun ? ProgressType::PracticeRun : fields->isStartPosRun ? ProgressType::StartPosRun : ProgressType::From0;
+            GDH::Labels::Manager::get().updateBestRun(fields->startPercent, currentEnd, progressType);
         }
 
         auto& config = Config::get();
@@ -404,7 +541,9 @@ class $modify(LabelsPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
+        m_fields->spawnCheckpoint = nullptr;
         PlayLayer::resetLevel();
+
         CpsCounter::get().reset();
         NoclipAccuracy::get().handle_reset();
 
@@ -413,19 +552,33 @@ class $modify(LabelsPlayLayer, PlayLayer) {
 
         if (!m_level || !m_level->isPlatformer()) {
             fields->startPercent = GDH::Utils::getRealProgress(this);
+
+            fields->isPracticeRun = m_fields->spawnCheckpoint.data() != nullptr;
+            fields->isStartPosRun = !fields->isPracticeRun && m_startPosObject != nullptr;
         }
+    }
+
+    void loadFromCheckpoint(CheckpointObject* object) {
+        if (object && m_checkpointArray && m_checkpointArray->containsObject(object)) {
+            m_fields->spawnCheckpoint = object;
+        }
+
+        PlayLayer::loadFromCheckpoint(object);
     }
 
     void levelComplete() {
         auto fields = m_fields.self();
+        if (!m_level) return;
 
-        if (!m_isPracticeMode) {
-            if (m_level && m_level->isPlatformer()) {
+        if (m_level->isPlatformer()) {
+            if (!m_isPracticeMode) {
                 GDH::Labels::Manager::get().updateBestTime(m_timePlayed);
-            } else {
-                GDH::Labels::Manager::get().updateBestRun(fields->startPercent, 100.0f);
             }
+        } else {
+            auto progressType = fields->isPracticeRun ? ProgressType::PracticeRun : fields->isStartPosRun ? ProgressType::StartPosRun : ProgressType::From0;
+            GDH::Labels::Manager::get().updateBestRun(fields->startPercent, 100.0f, progressType);
         }
+        
         PlayLayer::levelComplete();
     }
 

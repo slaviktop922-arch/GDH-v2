@@ -21,6 +21,12 @@ namespace GDH {
             CheatIndicator
         };
 
+        enum ProgressType {
+            From0,
+            StartPosRun,
+            PracticeRun
+        };
+
         struct Run {
             float start = 0.0f;
             float end = 0.0f;
@@ -93,30 +99,58 @@ namespace GDH {
             
             bool m_cheatedInCurrentAttempt = false;
 
-            std::vector<Run> m_bestRuns;
+            std::vector<Run> m_bestFrom0;
+            std::vector<Run> m_bestStartPosRuns;
+            std::vector<Run> m_bestCheckpointsRuns;
             double m_bestTime = 0.0;
 
             void resetBestRun() {
-                m_bestRuns.clear();
+                m_bestFrom0.clear();
+                m_bestStartPosRuns.clear();
+                m_bestCheckpointsRuns.clear();
                 m_bestTime = 0.0;
             }
 
-            void updateBestRun(float start, float end) {
+            void updateBestRun(float start, float end, ProgressType type) {
                 if (end < start) return;
 
-                auto it = std::find_if(m_bestRuns.begin(), m_bestRuns.end(), [start](const Run& run) {
-                    return std::abs(run.start - start) < 0.5f;
+                auto& bestRuns = type == PracticeRun ? m_bestCheckpointsRuns : type == StartPosRun ? m_bestStartPosRuns : m_bestFrom0;
+
+                bool alreadyCovered = std::any_of(bestRuns.begin(), bestRuns.end(), [start, end](const Run& run) {
+                    return run.start <= start && run.end >= end;
+                });
+                if (alreadyCovered) return;
+
+                std::erase_if(bestRuns, [start, end](const Run& run) {
+                    return
+                    (end == 100.0f && run.end < 100.0f && std::abs(run.start - start) < 0.5f ||
+                    run.start >= start && run.end <= end);
                 });
 
-                if (it != m_bestRuns.end()) {
-                    if (end > it->end) {
-                        it->end = end;
+                if (end == 100.0f) {
+                    auto it = std::find_if(bestRuns.begin(), bestRuns.end(), [](const Run& run) {
+                        return run.end == 100.0f;
+                    });
+
+                    if (it != bestRuns.end()) {
+                        if (it->start > start) it->start = start;
+                    } else {
+                        bestRuns.push_back({start, end});
                     }
-                } else {
-                    m_bestRuns.push_back({start, end});
+                }
+                else {
+                    auto it = std::find_if(bestRuns.begin(), bestRuns.end(), [start](const Run& run) {
+                        return std::abs(run.start - start) < 0.5f;
+                    });
+
+                    if (it != bestRuns.end()) {
+                        if (it->end < end) it->end = end;
+                    } else {
+                        bestRuns.push_back({start, end});
+                    }
                 }
 
-                std::sort(m_bestRuns.begin(), m_bestRuns.end(), [](const Run& a, const Run& b) {
+                std::sort(bestRuns.begin(), bestRuns.end(), [](const Run& a, const Run& b) {
                     return a.start < b.start;
                 });
             }
