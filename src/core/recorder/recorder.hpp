@@ -22,6 +22,7 @@ namespace GDH {
         bool enabled = false;
         bool lock_aspect_ratio = true;
         bool record_audio = true;
+        bool no_rewind_on_restart = false;
         bool console = false;
         bool force_stop = false;
 
@@ -56,6 +57,7 @@ namespace GDH {
 
         bool is_recording = false;
         bool needRevertOld = false;
+        bool capture_started = false;
         uint64_t tick_index = 0;
         uint64_t frame_index = 0;
         uint64_t after_end_frames = 0;

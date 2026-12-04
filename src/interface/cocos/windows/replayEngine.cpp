@@ -115,7 +115,7 @@ protected:
         });
         
         recordToggle->toggle(recorder.enabled);
-        recordToggle->setPosition({45.f, 215.f});
+        recordToggle->setPosition({45.f, 225.f});
         menu->addChild(recordToggle);
         
         createLabel("Record", {recordToggle->getPositionX() - 10.f + recordToggle->getScaledContentWidth(), recordToggle->getPositionY()}, 0.7f);
@@ -126,7 +126,7 @@ protected:
         });
         
         includeAudioToggle->toggle(recorder.record_audio);
-        includeAudioToggle->setPosition({153.f, 215.f});
+        includeAudioToggle->setPosition({153.f, 225.f});
         menu->addChild(includeAudioToggle);
         
         createLabel("Audio", {includeAudioToggle->getPositionX() - 10.f + includeAudioToggle->getScaledContentWidth(), includeAudioToggle->getPositionY()}, 0.7f);
@@ -137,10 +137,19 @@ protected:
         });
         
         ultraFastToggle->toggle(recorder.ultrafast);
-        ultraFastToggle->setPosition({260.f, 215.f});
+        ultraFastToggle->setPosition({260.f, 235.f});
         menu->addChild(ultraFastToggle);
         
         createLabel("Ultrafast", {ultraFastToggle->getPositionX() - 10.f + ultraFastToggle->getScaledContentWidth(), ultraFastToggle->getPositionY()}, 0.7f);
+
+        auto noRewindToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+            [&recorder](CCMenuItemToggler* sender) {
+                recorder.no_rewind_on_restart = !sender->isOn();
+            });
+        noRewindToggle->toggle(recorder.no_rewind_on_restart);
+        noRewindToggle->setPosition({260.f, 210.f});
+        menu->addChild(noRewindToggle);
+        createLabel("No Rewind", {noRewindToggle->getPositionX() - 10.f + noRewindToggle->getScaledContentWidth(), noRewindToggle->getPositionY()}, 0.7f);
 
         createLabel("Video Name:", {30.f, 180.f});
         nameInput = geode::TextInput::create(170.f, "video_name", "GoogleSans.fnt"_spr);

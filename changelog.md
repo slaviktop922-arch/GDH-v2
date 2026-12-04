@@ -12,8 +12,8 @@
 - Macro Merger (PC/Android)
 - Improved Macro Editor for Mobile
 - Improved Internal Recorder
+- Added No Rewind (Internal Recorder)
 - Lock Windows (PC)
-- 
 
 # v5.1.0-beta.7
 - Geode v6 / GD 2.2091 Port

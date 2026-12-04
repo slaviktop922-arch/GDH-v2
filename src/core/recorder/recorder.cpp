@@ -36,6 +36,7 @@ void Recorder::start() {
     sfx_volume = std::clamp(sfx_volume, 0, 100);
     after_end_duration = std::clamp(after_end_duration, 0.f, 600.f);
 
+    capture_started = false;
     tick_index = 0;
     frame_index = 0;
     after_end_frames = 0;
@@ -243,8 +244,15 @@ void Recorder::handle_recording() {
             stop();
             return;
         }
-    } else if (!playLayer->m_started || playLayer->m_resumeTimer >= 1) {
-        return;
+    } else {
+        const bool running = playLayer->m_started && playLayer->m_resumeTimer < 1 && !playLayer->m_playerDied;
+
+        if (!capture_started) {
+            if (!running) return;
+            capture_started = true;
+        } else if (!running && !no_rewind_on_restart) {
+            return;
+        }
     }
 
     ++tick_index;

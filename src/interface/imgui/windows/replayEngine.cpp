@@ -61,6 +61,7 @@ void savePreset(asp::fs::PathView path, const GDH::Recorder& recorder) {
     contents += fmt::format("vf_args={}\n", recorder.vf_args);
     contents += fmt::format("audio_args={}\n", recorder.audio_args);
     contents += fmt::format("record_audio={}\n", recorder.record_audio ? 1 : 0);
+    contents += fmt::format("no_rewind={}\n", recorder.no_rewind_on_restart ? 1 : 0);
     contents += fmt::format("after_end={}\n", recorder.after_end_duration);
     contents += fmt::format("music_volume={}\n", recorder.music_volume);
     contents += fmt::format("sfx_volume={}\n", recorder.sfx_volume);
@@ -92,6 +93,7 @@ void loadPreset(asp::fs::PathView path, GDH::Recorder& recorder) {
         else if (key == "vf_args") recorder.vf_args = val;
         else if (key == "audio_args") recorder.audio_args = val;
         else if (key == "record_audio") recorder.record_audio = (val == "1");
+        else if (key == "no_rewind") recorder.no_rewind_on_restart = (val == "1");
         else if (key == "after_end") recorder.after_end_duration = geode::utils::numFromString<float>(val).unwrapOr(recorder.after_end_duration);
         else if (key == "music_volume") recorder.music_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.music_volume);
         else if (key == "sfx_volume") recorder.sfx_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.sfx_volume);
@@ -136,6 +138,9 @@ void drawRecorderInterface() {
     ImGui::InputText("##videoname", &recorder.videoName);
     
     ImGuiH::Checkbox("Include Audio", &recorder.record_audio);
+
+    ImGui::SameLine();
+    ImGuiH::Checkbox("No Rewind on Death/Restart", &recorder.no_rewind_on_restart);
     
     #ifdef GEODE_IS_WINDOWS
     ImGui::SameLine();
