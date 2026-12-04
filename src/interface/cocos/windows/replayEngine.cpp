@@ -606,7 +606,7 @@ protected:
             });
             rowMenu->addChild(pBtn);
 
-            const char* btnName = frame.button == 1 ? "Jump" : frame.button == 2 ? "Left" : frame.button == 3 ? "Right" : "Unknown";
+            const char* btnName = frame.button == 1 ? "Jump" : frame.button == 2 ? "Left" : frame.button == 3 ? "Right" : frame.button == 5 ? "L+R" : "Unknown";
             auto btnSpr = ButtonSprite::create(btnName, 60, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
             auto btnItem = CCMenuItemExt::createSpriteExtra(btnSpr, [this, &frame](auto) {
                 frame.button = frame.button < 3 ? frame.button + 1 : 1;
@@ -796,6 +796,37 @@ $execute {
         auto recordToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
             [&engine, turnOffOthers](CCMenuItemToggler* sender) {
                 if (!sender->isOn()) {
+                    if (engine.get_actions_size() > 0) {
+                        auto reset = geode::cocos::CallFuncExt::create([sender, &engine] {
+                            if (engine.mode != state::record)
+                                sender->toggle(false);
+                        });
+                        sender->runAction(CCSequence::create(
+                            CCDelayTime::create(0.f),
+                            reset,
+                            nullptr
+                        ));
+
+                        auto popup = geode::createQuickPopup(
+                            "Record Macro",
+                            "You currently have actions stored in the buffer.\n"
+                            "Starting a new recording will clear your current unsaved macro.\n\n"
+                            "Are you sure you want to proceed?",
+                            "No", "Yes",
+                            [&engine, turnOffOthers, sender](auto, bool yes) {
+                                if (yes) {
+                                    sender->toggle(true);
+                                    turnOffOthers(6767);
+                                    engine.clear();
+                                    engine.mode = state::record;
+                                    engine.setupHacks(engine.mode);
+                                }
+                            }
+                        );
+                        GDH::MaterialLayer(popup);
+                        return;
+                    }
+
                     turnOffOthers(6767);
                     engine.clear();
                     engine.mode = state::record;
@@ -876,21 +907,71 @@ $execute {
         engineTab->addChild(replayListClick);
 
         auto saveButton = ButtonSprite::create("Save", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
-        auto saveButtonClick = CCMenuItemExt::createSpriteExtra(saveButton, [&engine, infoLabel](CCMenuItemSpriteExtra* sender) {
+        auto saveButtonClick = CCMenuItemExt::createSpriteExtra(saveButton, [&engine](CCMenuItemSpriteExtra* sender) {
+            auto path = getFolderMacroPath() / (engine.replay_name + ".re4");
+
+            if (asp::fs::exists(path)) {
+                auto popup = geode::createQuickPopup(
+                    "Save Macro",
+                    fmt::format("A macro named <cy>{}.re4</c> already exists.\n"
+                                "Are you sure you want to overwrite it?", engine.replay_name),
+                    "No", "Yes",
+                    [&engine](auto, bool yes) {
+                        if (yes)
+                            GDH::MaterialLayer(FLAlertLayer::create("Info", engine.save(engine.replay_name).c_str(), "OK"))->show();
+                    }
+                );
+                GDH::MaterialLayer(popup);
+                return;
+            }
+
             GDH::MaterialLayer(FLAlertLayer::create("Info", engine.save(engine.replay_name).c_str(), "OK"))->show();
         });
         saveButtonClick->setPosition({48, 163});
         engineTab->addChild(saveButtonClick);
 
         auto loadButton = ButtonSprite::create("Load", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
-        auto loadButtonClick = CCMenuItemExt::createSpriteExtra(loadButton, [&engine, infoLabel](CCMenuItemSpriteExtra* sender) {
+        auto loadButtonClick = CCMenuItemExt::createSpriteExtra(loadButton, [&engine](CCMenuItemSpriteExtra* sender) {
+            if (engine.get_actions_size() > 0) {
+                auto popup = geode::createQuickPopup(
+                    "Load Macro",
+                    "You currently have recorded actions loaded.\n"
+                    "Loading this macro will clear your unsaved progress.\n\n"
+                    "Are you sure you want to proceed?",
+                    "No", "Yes",
+                    [&engine](auto, bool yes) {
+                        if (yes)
+                            GDH::MaterialLayer(FLAlertLayer::create("Info", engine.load(engine.replay_name).c_str(), "OK"))->show();
+                    }
+                );
+                GDH::MaterialLayer(popup);
+                return;
+            }
+
             GDH::MaterialLayer(FLAlertLayer::create("Info", engine.load(engine.replay_name).c_str(), "OK"))->show();
         });
         loadButtonClick->setPosition({135, 163});
         engineTab->addChild(loadButtonClick);
 
         auto cleanButton = ButtonSprite::create("Clear", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
-        auto cleanButtonClick = CCMenuItemExt::createSpriteExtra(cleanButton, [&engine, infoLabel](CCMenuItemSpriteExtra* sender) {
+        auto cleanButtonClick = CCMenuItemExt::createSpriteExtra(cleanButton, [&engine](CCMenuItemSpriteExtra* sender) {
+            if (engine.get_actions_size() > 0) {
+                auto popup = geode::createQuickPopup(
+                    "Clear Macro",
+                    "Are you sure you want to completely clear the current macro?\n"
+                    "This action cannot be undone.",
+                    "No", "Yes",
+                    [&engine](auto, bool yes) {
+                        if (yes) {
+                            engine.clear();
+                            GDH::MaterialLayer(FLAlertLayer::create("Info", "Replay has been cleared", "OK"))->show();
+                        }
+                    }
+                );
+                GDH::MaterialLayer(popup);
+                return;
+            }
+
             engine.clear();
             GDH::MaterialLayer(FLAlertLayer::create("Info", "Replay has been cleared", "OK"))->show();
         });

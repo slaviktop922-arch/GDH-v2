@@ -10,25 +10,46 @@ GUI_HACK_CREATE("Creator", "Level Edit", "Edit any online level", false);
 class $modify(LevelEditPauseLayer, PauseLayer) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
-        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");
         
         hack.addHookPtr(self.getHook("PauseLayer::customSetup"));
         hack.addHookPtr(self.getHook("PauseLayer::onTryEdit"));
     }
 
     void customSetup() {
-        auto pl = PlayLayer::get();
-        auto levelType = pl->m_level->m_levelType;
-
-        pl->m_level->m_levelType = GJLevelType::Editor;
         PauseLayer::customSetup();
-        pl->m_level->m_levelType = levelType;
+
+        auto pl = PlayLayer::get();
+        if (!pl || !pl->m_level || pl->m_level->m_levelType == GJLevelType::Editor) return;
+
+        auto menu = m_mainLayer ? m_mainLayer->getChildByType<cocos2d::CCMenu>(0) : nullptr;
+        if (!menu) return;
+
+        auto spr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
+        spr->setScale(0.788f);
+
+        auto btn = CCMenuItemExt::createSpriteExtra(spr, [this](CCMenuItemSpriteExtra*) {
+            this->onTryEdit(nullptr);
+        });
+
+        auto buttons = cocos2d::CCArray::create();
+        buttons->addObject(btn);
+
+        for (auto child : menu->getChildrenExt()) {
+            if (child->getTag() == -1 && child->getContentWidth() > 50.f) {
+                buttons->addObject(child);
+            }
+        }
+
+        menu->addChild(btn);
+        GameToolbox::alignItemsHorisontally(buttons, 10.f, {}, false);
     }
 
     void onTryEdit(cocos2d::CCObject* sender) {
         auto pl = PlayLayer::get();
-        auto levelType = pl->m_level->m_levelType;
+        if (!pl || !pl->m_level) return PauseLayer::onTryEdit(sender);
 
+        auto levelType = pl->m_level->m_levelType;
         pl->m_level->m_levelType = GJLevelType::Editor;
         PauseLayer::onTryEdit(sender);
         pl->m_level->m_levelType = levelType;
@@ -38,7 +59,7 @@ class $modify(LevelEditPauseLayer, PauseLayer) {
 class $modify(LevelEditEditorUI, EditorUI) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
-        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");
         
         hack.addHookPtr(self.getHook("EditorUI::onSettings"));
     }
@@ -56,7 +77,7 @@ class $modify(LevelEditEditorUI, EditorUI) {
 class $modify(LevelEditEditorPauseLayer, EditorPauseLayer) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
-        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");
         
         hack.addHookPtr(self.getHook("EditorPauseLayer::init"));
     }
@@ -76,7 +97,7 @@ class $modify(LevelEditEditorPauseLayer, EditorPauseLayer) {
 class $modify(LevelEditLevelTools, LevelTools) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
-        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+        auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");
         
         hack.addHookPtr(self.getHook("LevelTools::verifyLevelIntegrity"));
     }

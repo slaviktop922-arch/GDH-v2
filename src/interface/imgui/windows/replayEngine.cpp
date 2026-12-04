@@ -490,7 +490,8 @@ void GDH::UI::drawMacroEditor() {
                 case 2: ImGui::TextUnformatted(
                     frame.button == 1 ? "Jump" :
                     frame.button == 2 ? "Left" :
-                    frame.button == 3 ? "Right" : "Unknown");
+                    frame.button == 3 ? "Right" :
+                    frame.button == 5 ? "L+R" : "Unknown");
                     break;
                 case 3: ImGui::TextUnformatted(frame.down ? "Push" : "Release"); break;
             }

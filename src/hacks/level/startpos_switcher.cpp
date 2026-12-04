@@ -242,6 +242,18 @@ class $modify(StartposSwitcherPlayLayer, PlayLayer) {
     void resetLevel() {
         PlayLayer::resetLevel();
 
+        // fix: not drawing first point when starting wave from startpos
+        if (m_isTestMode) { 
+            auto addWavePoint = [](PlayerObject* player) {
+                if (player && player->m_isDart && player->m_waveTrail) {
+                    player->m_waveTrail->addPoint(player->getPosition());
+                }
+            };
+
+            addWavePoint(m_player1);
+            addWavePoint(m_player2);
+        }
+
         auto fields = m_fields.self();
         auto& recorder = GDH::Recorder::get();
         if (!m_isPracticeMode && !fields->m_startPositions.empty()) {

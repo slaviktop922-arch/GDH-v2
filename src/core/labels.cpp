@@ -19,6 +19,13 @@ static const std::unordered_set<int> g_robtopLevels = {
     5001, 5002, 5003, 5004, 3001
 };
 
+static int getDecimals() {
+    auto& config = Config::get();
+    if (config.get<bool>("cosmetic.accurate_percentage", false))
+        return config.get<int>("cosmetic.accurate_percentage::demicals", 2);
+    return GameManager::sharedState()->getGameVariable(GameVar::PercentageDecimals) ? 2 : 0;
+}
+
 struct CornerProps {
     cocos2d::CCPoint anchor;
     geode::Label::Alignment align;
@@ -185,26 +192,35 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
         if (!isDualAnd2P || !pl->m_player2) return false;
         stream.append(fmt::format("{}", pl->m_player2->m_isUpsideDown));
     } else if (var_name == "best_run" || var_name.starts_with("best_run:")) {
-        if (pl && pl->m_level && pl->m_level->isPlatformer()) {
-            return false;
-        }
-
-        int decimal_points = 0;
-        if (var_name.starts_with("best_run:")) {
-            var_name.remove_prefix(9);
-            auto parsed = geode::utils::numFromString<int>(var_name, 10);
-            if (parsed.ok()) decimal_points = *parsed;
-        }
+        if (pl && pl->m_level && pl->m_level->isPlatformer()) return false;
 
         auto& mgr = GDH::Labels::Manager::get();
         if (mgr.m_bestRuns.empty()) {
             stream.append("N/A");
         } else {
-            for (size_t i = 0; i < mgr.m_bestRuns.size(); ++i) {
-                const auto& run = mgr.m_bestRuns[i];
-                stream.append(fmt::format("{:.{}f}%-{:.{}f}%", run.start, decimal_points, run.end, decimal_points));
-                if (i + 1 < mgr.m_bestRuns.size()) {
-                    stream.append(", ");
+            auto best = mgr.m_bestRuns;
+            std::sort(best.begin(), best.end(), [](const Run& a, const Run& b) {
+                return a.end - a.start > b.end - b.start;
+            });
+
+            if (auto zero = std::find_if(best.begin(), best.end(), [](const Run& run) { return run.start < 0.5f; });
+                zero != best.end() && zero != best.begin()) {
+                std::rotate(best.begin(), zero, zero + 1);
+            }
+
+            size_t count = best.size();
+            if (var_name.starts_with("best_run:")) {
+                auto parsed = geode::utils::numFromString<int>(var_name.substr(9), 10);
+                if (parsed.ok() && *parsed >= 0) count = std::min<size_t>(*parsed, count);
+            }
+
+            int decimals = getDecimals();
+            for (size_t i = 0; i < count; ++i) {
+                if (i) stream.append(", ");
+                if (best[i].start < 0.5f) {
+                    stream.append(fmt::format("{:.{}f}%", best[i].end, decimals));
+                } else {
+                    stream.append(fmt::format("{:.{}f}%-{:.{}f}%", best[i].start, decimals, best[i].end, decimals));
                 }
             }
         }

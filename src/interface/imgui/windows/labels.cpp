@@ -22,7 +22,7 @@ std::array<float, 4> g_newLabelColor = { 1.0f, 1.0f, 1.0f, 0.30f };
 
 const std::vector<std::pair<const char*, const char*>> g_labelTemplates = {
     {"Attempts", "Attempt {attempt}"},
-    {"Best Run", "Best Run: {best_run:2}"},
+    {"Best Run", "Best Run: {best_run:5}"},
     {"Best Time", "Best Time: {best_time}"},
     {"CPS Counter", "{cps}/{cps_high}/{clicks}"},
     {"CPS Counter (P1)", "{p1::cps}/{p1::cps_high}/{p1::clicks}"},

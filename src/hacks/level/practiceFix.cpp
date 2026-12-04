@@ -165,6 +165,18 @@ class $modify(PracticeFixGJBaseGameLayer, GJBaseGameLayer) {
             isPlayer1 = !isPlayer1;
         }
 
+        if (button == 5) {
+            if (!down) {
+                int base = isPlayer1 ? 0 : 3;
+                m_clickReleased[base + 1] = true;
+                m_clickReleased[base + 2] = true;
+            }
+            return;
+        }
+
+        if (button < 1 || button > 3)
+            return;
+
         int index = button - 1 + (isPlayer1 ? 0 : 3);
         m_clickReleased[index] = !down;
     }

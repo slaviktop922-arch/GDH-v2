@@ -32,6 +32,24 @@ void ReplayEngine::remove_actions(uint64_t currentFrame, bool pause) {
     std::array<bool, 6> checked = {false, false, false, false, false, false};
 
     for (auto it = m_inputFrames.rbegin(); it != m_inputFrames.rend(); ++it) {
+        if (it->button == 5) {
+            if (!it->down) {
+                int base = it->isPlayer2 ? 3 : 0;
+                if (!checked[base + 1]) {
+                    checked[base + 1] = true;
+                    released[base + 1] = true;
+                }
+                if (!checked[base + 2]) {
+                    checked[base + 2] = true;
+                    released[base + 2] = true;
+                }
+            }
+            continue;
+        }
+
+        if (it->button < 1 || it->button > 3)
+            continue;
+
         int button_index = it->button - 1 + (it->isPlayer2 ? 3 : 0);
         if (!checked[button_index]) {
             checked[button_index] = true;
@@ -173,6 +191,9 @@ void ReplayEngine::handle_reset(bool pause) {
 
 void ReplayEngine::handle_button(bool down, int button, bool isPlayer1) {
     if (mode != state::record)
+        return;
+
+    if (button < 1 || button > 5)
         return;
 
     bool swapControls = GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls);
@@ -325,29 +346,53 @@ void ReplayEngine::clear() {
 }
 
 void ReplayEngine::customHandleButton(GJBaseGameLayer* self, bool down, PlayerButton button, bool player1) {
-    auto buttonAction = down ? &PlayerObject::pushButton : &PlayerObject::releaseButton;
+    if (!self->m_isPlatformer && (button == PlayerButton::Left || button == PlayerButton::Right))
+        return;
 
-    if (GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls)) {
+    if (GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls))
         player1 = !player1;
-    }
+
+    auto applyButton = [&](PlayerObject* player) {
+        return down ? player->pushButton(button) : player->releaseButton(button);
+    };
+
+    auto triggerEvent = [&](bool secondPlayer) {
+        GJGameEvent event = GJGameEvent::None;
+        switch (button) {
+            case PlayerButton::Jump: event = down ? GJGameEvent::JumpPush : GJGameEvent::JumpRelease; break;
+            case PlayerButton::Left: event = down ? GJGameEvent::LeftPush : GJGameEvent::LeftRelease; break;
+            case PlayerButton::Right: event = down ? GJGameEvent::RightPush : GJGameEvent::RightRelease; break;
+            default: break;
+        }
+        if (event != GJGameEvent::None)
+            self->gameEventTriggered(event, 0, secondPlayer ? 2 : 1);
+    };
+
+    bool handled = false;
 
     if (self->m_levelSettings->m_twoPlayerMode) {
-        PlayerObject* player = player1 ? self->m_player1 : self->m_player2;
-        (player->*buttonAction)(button);
-    } else {
-        (self->m_player1->*buttonAction)(button);
-        if (self->m_gameState.m_isDualMode) {
-            (self->m_player2->*buttonAction)(button);
+        if (player1 || self->m_gameState.m_isDualMode) {
+            PlayerObject* player = player1 ? self->m_player1 : self->m_player2;
+            handled = applyButton(player);
+            if (handled)
+                triggerEvent(!player1);
         }
+    } else {
+        handled = applyButton(self->m_player1);
+
+        if (self->m_gameState.m_isDualMode)
+            handled = applyButton(self->m_player2);
+
+        if (handled)
+            triggerEvent(false);
     }
 
     self->m_effectManager->playerButton(down, player1);
 
     if (down) {
         self->m_clicks++;
-        if (button == PlayerButton::Jump) {
+        if (button == PlayerButton::Jump)
             self->m_jumping = true;
-        }
     }
 }
 
