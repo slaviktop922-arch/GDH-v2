@@ -24,6 +24,9 @@ namespace GDH {
         bool record_audio = true;
         bool console = false;
         bool force_stop = false;
+
+        int music_volume = 100;
+        int sfx_volume = 100;
     
         int width = 1920;
         int height = 1080;
@@ -36,15 +39,15 @@ namespace GDH {
         std::string audio_args = "-c:a aac -b:a 320k -ar 48000";
         
         float after_end_duration = 3.f;
-        double delay = 0.0;
 
         bool ultrafast = true;
 
         void start();
         void stop();
-        void handle_recording(float dt);
+        void handle_recording();
         void compile_command();
         void resize_resolution(geode::Function<void()> action);
+        void set_tick_rate(float tps) { tick_rate = tps > 0.f ? tps : 60.f; }
         
         bool isRecording() const { return is_recording; }
 
@@ -53,9 +56,11 @@ namespace GDH {
 
         bool is_recording = false;
         bool needRevertOld = false;
-        float after_end_extra_time = 0.f;
-        double last_frame_time = 0.0;
-        double extra_time = 0.0;
+        uint64_t tick_index = 0;
+        uint64_t frame_index = 0;
+        uint64_t after_end_frames = 0;
+        uint64_t after_end_frames_max = 0;
+        float tick_rate = 60.f;
         
         std::string command;
         RenderTexture texture;

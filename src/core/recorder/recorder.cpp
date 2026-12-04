@@ -32,9 +32,15 @@ void Recorder::start() {
         if (pl->m_progressBar) pl->m_progressBar->setVisible(false);
     }
 
-    last_frame_time = 0;
-    extra_time = 0;
-    after_end_extra_time = 0;
+    music_volume = std::clamp(music_volume, 0, 100);
+    sfx_volume = std::clamp(sfx_volume, 0, 100);
+    after_end_duration = std::clamp(after_end_duration, 0.f, 600.f);
+
+    tick_index = 0;
+    frame_index = 0;
+    after_end_frames = 0;
+    after_end_frames_max = static_cast<uint64_t>(std::llround(std::max(0.f, after_end_duration) * fps));
+    tick_rate = static_cast<float>(fps);
     frame_has_data = false;
 
     current_frame.resize(width * height * 4, 0);
@@ -203,9 +209,7 @@ void Recorder::stop() {
     needRevertOld = true;
     force_stop = false;
 
-    if (record_audio) {
-        AudioRecorder::get().stop();
-    }
+    AudioRecorder::get().stop();
 
     {
         std::lock_guard<std::mutex> u_lock(lock);
@@ -223,32 +227,46 @@ void Recorder::capture_frame() {
     texture.capture(PlayLayer::get(), lock, cv, current_frame, frame_has_data);
 }
 
-void Recorder::handle_recording(float dt) {
+void Recorder::handle_recording() {
     if (!is_recording) return;
-    
-    auto playLayer = PlayLayer::get();
-    if (!playLayer) return;
-    
-    if (!force_stop && (!playLayer->m_hasCompletedLevel || after_end_extra_time < after_end_duration)) {
-        if (playLayer->m_hasCompletedLevel) {
-            after_end_extra_time += dt;
-        }
 
-        if (record_audio && !AudioRecorder::get().is_recording && playLayer->m_resumeTimer < 1) {
-            AudioRecorder::get().start();
-        }
-
-        double frame_dt = 1.0 / static_cast<double>(fps);
-        double time = (playLayer->m_gameState.m_levelTime - delay) + extra_time - last_frame_time;
-        
-        if (time >= frame_dt) {
-            extra_time = time - frame_dt;
-            last_frame_time = playLayer->m_gameState.m_levelTime - delay;
-            capture_frame();
-        }
-    } else {        
+    if (force_stop) {
         stop();
-    } 
+        return;
+    }
+
+    auto playLayer = PlayLayer::get();
+    if (!playLayer || playLayer->m_isPaused) return;
+
+    if (playLayer->m_hasCompletedLevel) {
+        if (after_end_frames >= after_end_frames_max) {
+            stop();
+            return;
+        }
+    } else if (!playLayer->m_started || playLayer->m_resumeTimer >= 1) {
+        return;
+    }
+
+    ++tick_index;
+
+    const double frame_tick = (static_cast<double>(frame_index) + 1.0) *
+        static_cast<double>(tick_rate) / static_cast<double>(fps);
+    if (static_cast<double>(tick_index) < frame_tick) return;
+
+    if (record_audio) {
+        auto& audio = AudioRecorder::get();
+        if (!audio.is_recording) {
+            audio.start(fps, music_volume / 100.f, sfx_volume / 100.f);
+        }
+        audio.advance();
+    }
+
+    capture_frame();
+    ++frame_index;
+
+    if (playLayer->m_hasCompletedLevel) {
+        ++after_end_frames;
+    }
 }
 
 void Recorder::compile_command() {

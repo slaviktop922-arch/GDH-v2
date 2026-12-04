@@ -77,7 +77,7 @@ class $modify(GJBaseGameLayer) {
 
     void update(float dt) {       
         auto& recorder = GDH::Recorder::get();
-        recorder.handle_recording(dt);
+        recorder.handle_recording();
 
         GJBaseGameLayer::update(dt);
     }

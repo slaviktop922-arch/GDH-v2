@@ -7,7 +7,6 @@
 #include "../../core/replayEngine.hpp"
 #include "../../core/gui.hpp"
 #include "../../core/recorder/recorder.hpp"
-#include "../../core/recorder/audio_recorder.hpp"
 
 static float g_left_over = 0.f;
 
@@ -34,19 +33,20 @@ class $modify(LockDeltaCCScheduler, cocos2d::CCScheduler) {
             #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_INTEL_MAC)
 
             auto record_dt = 1.f / static_cast<float>(recorder.fps);
+            recorder.set_tick_rate(static_cast<float>(recorder.fps));
 
-            if (recorder.record_audio) GDH::AudioRecorder::get().wait_for_audio(record_dt);
-            
             recorder.resize_resolution([this, record_dt] { CCScheduler::update(record_dt); });
 
             #else
 
-            auto record_dt = 1.f / config.get<float>("invisible.tps::value", 240.f);
+            auto tps = config.get<float>("invisible.tps::value", 240.f);
+            auto record_dt = 1.f / tps;
+            recorder.set_tick_rate(tps);
+
             auto start = std::chrono::high_resolution_clock::now();
             using namespace std::literals;
             do {
                 recorder.resize_resolution([this, record_dt] { CCScheduler::update(record_dt); });
-                if (recorder.record_audio) GDH::AudioRecorder::get().wait_for_audio(record_dt);
             } while (recorder.isRecording() && std::chrono::high_resolution_clock::now() - start < 50ms);
             
             #endif

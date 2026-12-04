@@ -1,5 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
+#include <asp/fs/Path.hpp>
 
 enum state { disable, record, play, continue_mode };
 
@@ -47,6 +48,7 @@ namespace GDH {
 
         std::string save(const std::string& replay_name);
         std::string load(const std::string& replay_name);
+        std::string merge_macros(const std::string& player1, const std::string& player2, const std::string& output, bool removeP2FromP1 = false, bool removeP1FromP2 = false);
         void clear();
 
         void handle_update(GJBaseGameLayer* self);
@@ -62,6 +64,16 @@ namespace GDH {
         void customHandleButton(GJBaseGameLayer* self, bool down, PlayerButton button, bool player1);
         void setupHacks(state newMode);
     private:
+        struct MacroFile {
+            float tps = 240.f;
+            std::vector<physic_data> physic;
+            std::vector<input_data> input;
+        };
+
+        static std::string readMacroFile(const asp::fs::Path& path, MacroFile& macro);
+        static bool writeMacroFile(const asp::fs::Path& path, float tps, const std::vector<physic_data>& physic, const std::vector<input_data>& input);
+        static std::string macroName(std::string name);
+
         ReplayEngine() = default;
 
         std::vector<physic_data> m_physicFrames;

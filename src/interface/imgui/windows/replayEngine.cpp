@@ -61,6 +61,9 @@ void savePreset(asp::fs::PathView path, const GDH::Recorder& recorder) {
     contents += fmt::format("vf_args={}\n", recorder.vf_args);
     contents += fmt::format("audio_args={}\n", recorder.audio_args);
     contents += fmt::format("record_audio={}\n", recorder.record_audio ? 1 : 0);
+    contents += fmt::format("after_end={}\n", recorder.after_end_duration);
+    contents += fmt::format("music_volume={}\n", recorder.music_volume);
+    contents += fmt::format("sfx_volume={}\n", recorder.sfx_volume);
 
     (void)geode::utils::file::writeString(path, contents);
 }
@@ -89,6 +92,9 @@ void loadPreset(asp::fs::PathView path, GDH::Recorder& recorder) {
         else if (key == "vf_args") recorder.vf_args = val;
         else if (key == "audio_args") recorder.audio_args = val;
         else if (key == "record_audio") recorder.record_audio = (val == "1");
+        else if (key == "after_end") recorder.after_end_duration = geode::utils::numFromString<float>(val).unwrapOr(recorder.after_end_duration);
+        else if (key == "music_volume") recorder.music_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.music_volume);
+        else if (key == "sfx_volume") recorder.sfx_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.sfx_volume);
     }
 }
 
@@ -141,7 +147,22 @@ void drawRecorderInterface() {
     }
 
     #endif
-    
+
+    ImGui::BeginDisabled(!recorder.record_audio);
+
+    ImGui::PushItemWidth(layout.multipleScale(120.f));
+    ImGuiH::DragInt("##music_volume", &recorder.music_volume, 1, 0, 100, "Music: %d%%");
+
+    ImGui::SameLine();
+    ImGui::PushItemWidth(layout.multipleScale(100.f));
+    ImGuiH::DragInt("##sfx_volume", &recorder.sfx_volume, 1, 0, 100, "SFX: %d%%");
+
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    ImGui::PushItemWidth(layout.multipleScale(110.f));
+    ImGuiH::DragFloat("##after_end", &recorder.after_end_duration, 0.1f, 0.f, 600.f, "After: %.1fs");
+
     ImGui::Text("Resolution:");
     ImGui::Separator();
 
@@ -359,6 +380,67 @@ void drawRecorderInterface() {
     }
 
     ImGui::Text("Showcase Folder: %s", folder.string().c_str());
+}
+
+void drawMacroMergeInterface() {
+    auto& engine = GDH::ReplayEngine::get();
+    auto& layout = GDH::Layout::Manager::get();
+
+    static std::string player1;
+    static std::string player2;
+    static std::string output;
+    static bool forceCleanP2FromP1 = false;
+    static bool forceCleanP1FromP2 = false;
+
+    std::vector<std::string> macros;
+    if (auto it = asp::fs::iterDir(getFolderMacroPath())) {
+        for (auto entry : it.unwrap()) {
+            if (entry.isErr()) continue;
+            const auto& file = entry.unwrap();
+            if (file.isFile() && file.path.extension() == "re4") {
+                macros.push_back(std::string(file.path.stem().value_or("")));
+            }
+        }
+    }
+    std::sort(macros.begin(), macros.end());
+
+    auto drawMacroCombo = [&](const char* label, std::string& value, const char* cleanLabel, bool& clean) {
+        ImGui::TextUnformatted(label);
+        ImGui::SetNextItemWidth(layout.multipleScale(240.f));
+
+        if (ImGui::BeginCombo((std::string("##") + label).c_str(), value.empty() ? "Select macro" : value.c_str())) {
+            for (const auto& name : macros) {
+                if (ImGui::Selectable(name.c_str(), name == value)) {
+                    value = name;
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        ImGui::SameLine();
+        ImGuiH::Checkbox(cleanLabel, &clean);
+    };
+
+    ImGui::Spacing();
+    drawMacroCombo("Player 1", player1, "Force clean P2", forceCleanP2FromP1);
+    drawMacroCombo("Player 2", player2, "Force clean P1", forceCleanP1FromP2);
+
+    ImGui::TextUnformatted("Output name");
+    ImGui::SetNextItemWidth(layout.multipleScale(320.f));
+    ImGui::InputText("##merge_output", &output);
+
+    ImGuiH::SpaceSeparator();
+
+    if (ImGuiH::Button("Merge", {ImGui::GetContentRegionAvail().x, 0.f})) {
+        ImGuiH::AddPopup(engine.merge_macros(player1, player2, output, forceCleanP2FromP1, forceCleanP1FromP2));
+    }
+
+    if (macros.empty()) {
+        ImGui::TextColored(ImColor(255, 128, 128).Value, "No macros found");
+    }
+
+    ImGui::Spacing();
+    ImGui::TextWrapped("P1 must contain only Player 1 actions and P2 only Player 2 actions. Enable the matching Force clean toggle or remove the extra player's actions in the editor before merging.");
 }
 
 void GDH::UI::drawMacroEditor() {
@@ -1096,6 +1178,11 @@ $execute {
                 if (ImGui::BeginTabItem("Recorder")) {
                     ImGui::Spacing();
                     drawRecorderInterface();
+                    ImGui::EndTabItem();
+                }
+
+                if (ImGui::BeginTabItem("Merge")) {
+                    drawMacroMergeInterface();
                     ImGui::EndTabItem();
                 }
 

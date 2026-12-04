@@ -35,7 +35,7 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(360.f, 230.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(360.f, 280.f, "GDH_square.png"_spr)) return false;
 
         auto& recorder = GDH::Recorder::get();
         auto winSize = m_mainLayer->getContentSize();
@@ -115,7 +115,7 @@ protected:
         });
         
         recordToggle->toggle(recorder.enabled);
-        recordToggle->setPosition({45.f, 175.f});
+        recordToggle->setPosition({45.f, 215.f});
         menu->addChild(recordToggle);
         
         createLabel("Record", {recordToggle->getPositionX() - 10.f + recordToggle->getScaledContentWidth(), recordToggle->getPositionY()}, 0.7f);
@@ -126,7 +126,7 @@ protected:
         });
         
         includeAudioToggle->toggle(recorder.record_audio);
-        includeAudioToggle->setPosition({153.f, 175.f});
+        includeAudioToggle->setPosition({153.f, 215.f});
         menu->addChild(includeAudioToggle);
         
         createLabel("Audio", {includeAudioToggle->getPositionX() - 10.f + includeAudioToggle->getScaledContentWidth(), includeAudioToggle->getPositionY()}, 0.7f);
@@ -137,23 +137,23 @@ protected:
         });
         
         ultraFastToggle->toggle(recorder.ultrafast);
-        ultraFastToggle->setPosition({260.f, 175.f});
+        ultraFastToggle->setPosition({260.f, 215.f});
         menu->addChild(ultraFastToggle);
         
         createLabel("Ultrafast", {ultraFastToggle->getPositionX() - 10.f + ultraFastToggle->getScaledContentWidth(), ultraFastToggle->getPositionY()}, 0.7f);
 
-        createLabel("Video Name:", {30.f, 140.f});
+        createLabel("Video Name:", {30.f, 180.f});
         nameInput = geode::TextInput::create(170.f, "video_name", "GoogleSans.fnt"_spr);
-        nameInput->setPosition({245.f, 140.f});
+        nameInput->setPosition({245.f, 180.f});
         nameInput->setString(recorder.videoName);
         nameInput->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.");
         nameInput->setCallback([&recorder](const std::string& text) { recorder.videoName = text; });
         menu->addChild(nameInput);
 
-        createLabel("Resolution / FPS:", {30.f, 105.f});
+        createLabel("Resolution / FPS:", {30.f, 145.f});
 
         widthInput = geode::TextInput::create(45.f, "W", "GoogleSans.fnt"_spr);
-        widthInput->setPosition({182.f, 105.f}); 
+        widthInput->setPosition({182.f, 145.f});
         widthInput->setString(std::to_string(recorder.width));
         widthInput->setFilter("1234567890");
         widthInput->setCallback([&recorder](const std::string& text) { 
@@ -162,10 +162,10 @@ protected:
         });
         menu->addChild(widthInput);
 
-        createLabel("x", {210.f, 105.f}, 0.5f);
+        createLabel("x", {210.f, 145.f}, 0.5f);
 
         heightInput = geode::TextInput::create(45.f, "H", "GoogleSans.fnt"_spr);
-        heightInput->setPosition({240.f, 105.f});
+        heightInput->setPosition({240.f, 145.f});
         heightInput->setString(std::to_string(recorder.height));
         heightInput->setFilter("1234567890");
         heightInput->setCallback([&recorder](const std::string& text) { 
@@ -174,10 +174,10 @@ protected:
         });
         menu->addChild(heightInput);
 
-        createLabel("@", {267.f, 105.f}, 0.5f);
+        createLabel("@", {267.f, 145.f}, 0.5f);
 
         fpsInput = geode::TextInput::create(40.f, "FPS", "GoogleSans.fnt"_spr);
-        fpsInput->setPosition({300.f, 105.f});
+        fpsInput->setPosition({300.f, 145.f});
         fpsInput->setString(std::to_string(recorder.fps));
         fpsInput->setFilter("1234567890");
         fpsInput->setCallback([&recorder](const std::string& text) { 
@@ -186,13 +186,46 @@ protected:
         });
         menu->addChild(fpsInput);
 
-        createLabel("Bitrate:", {30.f, 70.f});
+        createLabel("Bitrate:", {30.f, 110.f});
         bitrateInput = geode::TextInput::create(80.f, "e.g. 50M", "GoogleSans.fnt"_spr);
-        bitrateInput->setPosition({200.f, 70.f});
+        bitrateInput->setPosition({200.f, 110.f});
         bitrateInput->setFilter("0123456789MKmk");
         bitrateInput->setString(recorder.bitrate);
         bitrateInput->setCallback([&recorder](const std::string& text) { recorder.bitrate = text; });
         menu->addChild(bitrateInput);
+
+        createLabel("Music %:", {30.f, 75.f});
+        auto musicVolumeInput = geode::TextInput::create(45.f, "100", "GoogleSans.fnt"_spr);
+        musicVolumeInput->setPosition({105.f, 75.f});
+        musicVolumeInput->setString(std::to_string(recorder.music_volume));
+        musicVolumeInput->setFilter("0123456789");
+        musicVolumeInput->setCallback([&recorder](const std::string& text) {
+            auto value = geode::utils::numFromString<int>(text);
+            if (!value.isErr()) recorder.music_volume = std::clamp(value.unwrap(), 0, 100);
+        });
+        menu->addChild(musicVolumeInput);
+
+        createLabel("SFX %:", {140.f, 75.f});
+        auto sfxVolumeInput = geode::TextInput::create(45.f, "100", "GoogleSans.fnt"_spr);
+        sfxVolumeInput->setPosition({210.f, 75.f});
+        sfxVolumeInput->setString(std::to_string(recorder.sfx_volume));
+        sfxVolumeInput->setFilter("0123456789");
+        sfxVolumeInput->setCallback([&recorder](const std::string& text) {
+            auto value = geode::utils::numFromString<int>(text);
+            if (!value.isErr()) recorder.sfx_volume = std::clamp(value.unwrap(), 0, 100);
+        });
+        menu->addChild(sfxVolumeInput);
+
+        createLabel("After sec:", {240.f, 75.f});
+        auto afterEndInput = geode::TextInput::create(40.f, "3", "GoogleSans.fnt"_spr);
+        afterEndInput->setPosition({322.f, 75.f});
+        afterEndInput->setString(fmt::format("{:.1f}", recorder.after_end_duration));
+        afterEndInput->setFilter("0123456789.");
+        afterEndInput->setCallback([&recorder](const std::string& text) {
+            auto value = geode::utils::numFromString<float>(text);
+            if (!value.isErr()) recorder.after_end_duration = std::clamp(value.unwrap(), 0.f, 600.f);
+        });
+        menu->addChild(afterEndInput);
 
         auto createPresetBtn = [this, &recorder](const std::string& text, float x, int w, int h, int fps, const std::string& bitrate) {
             auto spr = ButtonSprite::create(text.c_str(), 45, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
@@ -227,6 +260,9 @@ protected:
         applyStyle(heightInput);
         applyStyle(fpsInput);
         applyStyle(bitrateInput);
+        applyStyle(musicVolumeInput);
+        applyStyle(sfxVolumeInput);
+        applyStyle(afterEndInput);
 
         return true;
     }
@@ -241,7 +277,8 @@ public:
 
 class ReplaySelectLayer : public geode::Popup {
 protected:
-    geode::TextInput* input;
+    geode::TextInput* input = nullptr;
+    geode::Function<void(const std::string&)> m_callback;
     ScrollLayer* m_scroll = nullptr;
     std::vector<asp::fs::Path> m_macros;
 
@@ -264,10 +301,15 @@ protected:
 
             auto btnSprite = ButtonSprite::create(macroName.c_str(), 180, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
             auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, macroPath](auto) {
-                auto& engine = GDH::ReplayEngine::get();
+                auto name = std::string(macroPath.stem().value_or(""));
 
-                engine.replay_name = std::string(macroPath.stem().value_or(""));
-                input->setString(engine.replay_name);
+                if (m_callback) {
+                    m_callback(name);
+                } else {
+                    auto& engine = GDH::ReplayEngine::get();
+                    engine.replay_name = name;
+                    if (input) input->setString(name);
+                }
 
                 this->m_closeBtn->activate();
             });
@@ -347,15 +389,173 @@ public:
         delete ret;
         return nullptr;
     }
+
+    static ReplaySelectLayer* create(geode::Function<void(const std::string&)> callback) {
+        auto ret = new ReplaySelectLayer();
+        if (ret->init()) { ret->autorelease(); ret->m_callback = std::move(callback); return ret; }
+        delete ret;
+        return nullptr;
+    }
+};
+
+class MergeMacroLayer : public geode::Popup {
+protected:
+    geode::TextInput* p1Input = nullptr;
+    geode::TextInput* p2Input = nullptr;
+    geode::TextInput* outputInput = nullptr;
+    bool m_cleanP2FromP1 = false;
+    bool m_cleanP1FromP2 = false;
+
+    bool init() {
+        if (!geode::Popup::init(360.f, 200.f, "GDH_square.png"_spr)) return false;
+
+        auto winSize = m_mainLayer->getContentSize();
+
+        auto title = geode::Label::create("Merge Macros", "GoogleSans.fnt"_spr);
+        title->setPosition({winSize.width / 2, winSize.height - 16.f});
+        title->setScale(0.7f);
+        m_mainLayer->addChild(title);
+
+        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        closeBtn->setScale(0.75f);
+        this->setCloseButtonSpr(closeBtn);
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_mainLayer->addChild(menu);
+
+        auto createLabel = [&menu](const std::string& text, const cocos2d::CCPoint& position, float scale = 0.6f) {
+            auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+            label->setAnchorPoint({0.f, 0.5f});
+            label->setPosition(position);
+            label->setScale(scale);
+            menu->addChild(label);
+        };
+
+        auto styleInput = [](geode::TextInput* input) {
+            if (auto* bg = input->getChildByType<geode::NineSlice>(0)) {
+                bg->setColor({71, 71, 131});
+                bg->setOpacity(255);
+            }
+        };
+
+        auto createInput = [&menu, &styleInput](float width, const std::string& placeholder, float x, float y) {
+            auto input = geode::TextInput::create(width, placeholder, "GoogleSans.fnt"_spr);
+            input->setPosition({x, y});
+            styleInput(input);
+            menu->addChild(input);
+            return input;
+        };
+
+        createLabel("P1:", {15.f, 150.f}, 0.5f);
+        p1Input = createInput(130.f, "player 1 macro", 105.f, 150.f);
+
+        auto cleanP2Toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+            [this](CCMenuItemToggler* sender) {
+                m_cleanP2FromP1 = !sender->isOn();
+            });
+        cleanP2Toggle->toggle(m_cleanP2FromP1);
+        cleanP2Toggle->setPosition({255.f, 150.f});
+        menu->addChild(cleanP2Toggle);
+        createLabel("Force clean P2", {275.f, 150.f}, 0.45f);
+
+        createLabel("P2:", {15.f, 115.f}, 0.5f);
+        p2Input = createInput(130.f, "player 2 macro", 105.f, 115.f);
+
+        auto cleanP1Toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+            [this](CCMenuItemToggler* sender) {
+                m_cleanP1FromP2 = !sender->isOn();
+            });
+        cleanP1Toggle->toggle(m_cleanP1FromP2);
+        cleanP1Toggle->setPosition({255.f, 115.f});
+        menu->addChild(cleanP1Toggle);
+        createLabel("Force clean P1", {275.f, 115.f}, 0.45f);
+
+        createLabel("Output:", {15.f, 78.f}, 0.5f);
+        outputInput = createInput(220.f, "merged macro", 180.f, 78.f);
+
+        auto pickP1 = ButtonSprite::create("Pick", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto pickP1Btn = CCMenuItemExt::createSpriteExtra(pickP1, [this](auto) {
+            if (auto picker = ReplaySelectLayer::create([this](const std::string& name) {
+                p1Input->setString(name);
+            })) {
+                picker->show();
+            }
+        });
+        pickP1Btn->setPosition({205.f, 150.f});
+        menu->addChild(pickP1Btn);
+
+        auto pickP2 = ButtonSprite::create("Pick", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto pickP2Btn = CCMenuItemExt::createSpriteExtra(pickP2, [this](auto) {
+            if (auto picker = ReplaySelectLayer::create([this](const std::string& name) {
+                p2Input->setString(name);
+            })) {
+                picker->show();
+            }
+        });
+        pickP2Btn->setPosition({205.f, 115.f});
+        menu->addChild(pickP2Btn);
+
+        auto hint = geode::Label::create("P1 must be P1-only, P2 must be P2-only. Force clean or clean in the editor", "GoogleSans.fnt"_spr);
+        hint->setPosition({winSize.width / 2, 55.f});
+        hint->setScale(0.28f);
+        hint->setOpacity(150);
+        menu->addChild(hint);
+
+        auto mergeSpr = ButtonSprite::create("Merge", 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+        auto mergeBtn = CCMenuItemExt::createSpriteExtra(mergeSpr, [this](auto) {
+            auto result = GDH::ReplayEngine::get().merge_macros(
+                p1Input->getString(),
+                p2Input->getString(),
+                outputInput->getString(),
+                m_cleanP2FromP1,
+                m_cleanP1FromP2
+            );
+
+            GDH::MaterialLayer(FLAlertLayer::create("Merge Macros", result.c_str(), "OK"))->show();
+
+            if (result.rfind("Merged", 0) == 0) {
+                this->m_closeBtn->activate();
+            }
+        });
+        mergeBtn->setPosition({winSize.width / 2, 30.f});
+        menu->addChild(mergeBtn);
+
+        return true;
+    }
+
+public:
+    static MergeMacroLayer* create() {
+        auto ret = new MergeMacroLayer();
+        if (ret->init()) { ret->autorelease(); return ret; }
+        delete ret;
+        return nullptr;
+    }
 };
 
 class MacroEditorLayer : public geode::Popup {
 protected:
     static const int page_size = 6;
-    
+
+    struct SavedState {
+        int tab = 1;
+        int page = 0;
+        uint64_t frame = 0;
+        bool hasFrame = false;
+    };
+
+    static SavedState& savedState() {
+        static SavedState state;
+        return state;
+    }
+
     int m_frameType = 1;
     int m_selectedIndex = -1;
     int m_page = 0;
+    uint64_t m_restoreFrame = 0;
+    bool m_restoreSelection = false;
+    bool m_toolsOpen = false;
+    std::string m_shiftValue = "0";
     std::string m_goToValue = "";
     cocos2d::CCNode* m_contentLayer = nullptr;
 
@@ -370,6 +570,15 @@ protected:
         m_contentLayer->setContentSize(m_mainLayer->getContentSize());
         m_mainLayer->addChild(m_contentLayer);
 
+        auto& state = savedState();
+        m_frameType = state.tab;
+        m_page = state.page;
+        m_restoreFrame = state.frame;
+        m_restoreSelection = state.hasFrame;
+
+        auto frame = GDH::ReplayEngine::get().get_frame();
+        if (frame > 0) m_goToValue = std::to_string(frame);
+
         refresh();
         return true;
     }
@@ -377,6 +586,64 @@ protected:
     template <typename Frames>
     static int pageCount(const Frames& frames) {
         return std::max(1, (int)((frames.size() + page_size - 1) / page_size));
+    }
+
+    template <typename Frames>
+    void insertAtCurrentFrame(Frames& frames, typename Frames::value_type action) {
+        action.frame = GDH::ReplayEngine::get().get_frame();
+
+        if (m_selectedIndex >= 0 && m_selectedIndex < (int)frames.size()) {
+            action.isPlayer2 = frames[m_selectedIndex].isPlayer2;
+        }
+
+        auto pos = std::upper_bound(frames.begin(), frames.end(), action.frame, [](uint64_t frame, const auto& item) {
+            return frame < item.frame;
+        });
+
+        m_selectedIndex = static_cast<int>(pos - frames.begin());
+        frames.insert(pos, action);
+        m_page = m_selectedIndex / page_size;
+    }
+
+    template <typename Frames>
+    void restoreSavedFrame(Frames& frames) {
+        if (!m_restoreSelection) return;
+
+        m_restoreSelection = false;
+        if (frames.empty()) return;
+
+        auto it = std::lower_bound(frames.begin(), frames.end(), m_restoreFrame, [](const auto& item, uint64_t frame) {
+            return item.frame < frame;
+        });
+
+        if (it == frames.end()) --it;
+
+        m_selectedIndex = static_cast<int>(it - frames.begin());
+        m_page = m_selectedIndex / page_size;
+    }
+
+    template <typename Frames>
+    void saveState(const Frames& frames) {
+        auto& state = savedState();
+        state.tab = m_frameType;
+        state.page = m_page;
+
+        if (m_selectedIndex >= 0 && m_selectedIndex < (int)frames.size()) {
+            state.frame = frames[m_selectedIndex].frame;
+            state.hasFrame = true;
+        } else {
+            state.hasFrame = false;
+        }
+    }
+
+    template <typename Func>
+    void forCurrentFrames(Func&& func) {
+        auto& engine = GDH::ReplayEngine::get();
+        if (m_frameType == 0) {
+            func(engine.get_physic_frames());
+        } else {
+            func(engine.get_input_frames());
+        }
     }
 
     void refresh() {
@@ -418,14 +685,27 @@ protected:
         typeRightBtn->setPosition({175.f, 275.f});
         menu->addChild(typeRightBtn);
 
-        if (m_frameType == 0) {
+        auto toolsSpr = ButtonSprite::create(m_toolsOpen ? "Back" : "Tools", 50, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto toolsBtn = CCMenuItemExt::createSpriteExtra(toolsSpr, [this](auto) {
+            m_toolsOpen = !m_toolsOpen;
+            refresh();
+        });
+        toolsBtn->setPosition({245.f, 275.f});
+        menu->addChild(toolsBtn);
+
+        savedState().tab = m_frameType;
+        savedState().page = m_page;
+
+        if (m_toolsOpen) {
+            buildToolsPage(menu);
+        } else if (m_frameType == 0) {
             buildPhysicPage(menu, engine);
         } else {
             buildInputPage(menu, engine);
         }
     }
 
-    geode::TextInput* createStyledInput(float width, const std::string& placeholder, const std::string& value, const std::string& filter, float x, float y, std::function<void(const std::string&)> cb) {
+    geode::TextInput* createStyledInput(float width, const std::string& placeholder, const std::string& value, const std::string& filter, float x, float y, geode::Function<void(const std::string&)> cb) {
         auto input = geode::TextInput::create(width, placeholder, "GoogleSans.fnt"_spr);
         if (auto* bg = input->getChildByType<geode::NineSlice>(0)) {
             bg->setColor({71, 71, 131});
@@ -434,13 +714,183 @@ protected:
         input->setPosition({x, y});
         input->setString(value);
         if (!filter.empty()) input->setFilter(filter);
-        input->setCallback(cb);
+        input->setCallback(std::move(cb));
         m_contentLayer->addChild(input);
         return input;
     }
 
+    void buildToolsPage(CCMenu* menu) {
+        auto addButton = [&](const std::string& text, float x, float y, float width, geode::Function<void()> action) {
+            auto spr = ButtonSprite::create(text.c_str(), width, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.45f);
+            auto btn = CCMenuItemExt::createSpriteExtra(spr, [action = std::move(action)](auto) mutable {
+                action();
+            });
+            btn->setPosition({x, y});
+            menu->addChild(btn);
+        };
+
+        addButton("Sort by Frame", 105.f, 235.f, 130.f, [this] {
+            forCurrentFrames([](auto& frames) {
+                std::sort(frames.begin(), frames.end(), [](const auto& left, const auto& right) {
+                    return left.frame < right.frame;
+                });
+            });
+            m_selectedIndex = -1;
+            refresh();
+        });
+
+        addButton("Flip P1/P2", 275.f, 235.f, 120.f, [this] {
+            forCurrentFrames([](auto& frames) {
+                for (auto& frame : frames) frame.isPlayer2 = !frame.isPlayer2;
+            });
+            m_selectedIndex = -1;
+            refresh();
+        });
+
+        addButton("Delete P1", 105.f, 205.f, 120.f, [this] {
+            forCurrentFrames([](auto& frames) {
+                std::erase_if(frames, [](const auto& frame) { return !frame.isPlayer2; });
+            });
+            m_selectedIndex = -1;
+            refresh();
+        });
+
+        addButton("Delete P2", 275.f, 205.f, 120.f, [this] {
+            forCurrentFrames([](auto& frames) {
+                std::erase_if(frames, [](const auto& frame) { return frame.isPlayer2; });
+            });
+            m_selectedIndex = -1;
+            refresh();
+        });
+
+        if (m_frameType == 1) {
+            addButton("Import Plain Text", 105.f, 25.f, 130.f, [this] {
+                geode::async::spawn(
+                    geode::utils::file::pick(
+                        geode::utils::file::PickMode::OpenFile,
+                        geode::utils::file::FilePickOptions{
+                            .filters = { { "Text File", { "*.txt" } } }
+                        }
+                    ),
+                    [this](geode::utils::file::PickResult res) {
+                        if (!res) return;
+                        auto pathOpt = std::move(res).unwrapOr(std::nullopt);
+                        if (!pathOpt) return;
+
+                        auto fileRes = geode::utils::file::readString(*pathOpt);
+                        if (!fileRes) {
+                            GDH::MaterialLayer(FLAlertLayer::create("Import", "Failed to open file", "OK"))->show();
+                            return;
+                        }
+
+                        auto& engine = GDH::ReplayEngine::get();
+                        engine.get_physic_frames().clear();
+                        auto& inputs = engine.get_input_frames();
+                        inputs.clear();
+
+                        std::istringstream stream(*fileRes);
+                        std::string line;
+                        while (std::getline(stream, line)) {
+                            if (line.empty()) continue;
+
+                            std::stringstream ss(line);
+                            int64_t frame = 0;
+                            int push = 0;
+                            int player = 0;
+
+                            if (ss >> frame >> push >> player) {
+                                input_data data{};
+                                data.frame = static_cast<uint64_t>(std::max<int64_t>(0, frame));
+                                data.down = push != 0;
+                                data.button = 1;
+                                data.isPlayer2 = player != 0;
+                                inputs.push_back(data);
+                            }
+                        }
+
+                        m_frameType = 1;
+                        m_toolsOpen = false;
+                        m_selectedIndex = -1;
+                        m_page = 0;
+                        refresh();
+
+                        GDH::MaterialLayer(FLAlertLayer::create("Import", "Macro imported successfully!", "OK"))->show();
+                    }
+                );
+            });
+
+            addButton("Export Plain Text", 275.f, 25.f, 120.f, [] {
+                geode::async::spawn(
+                    geode::utils::file::pick(
+                        geode::utils::file::PickMode::SaveFile,
+                        geode::utils::file::FilePickOptions{
+                            .defaultPath = "macro.txt",
+                            .filters = { { "Text File", { "*.txt" } } }
+                        }
+                    ),
+                    [](geode::utils::file::PickResult res) {
+                        if (!res) return;
+                        auto pathOpt = std::move(res).unwrapOr(std::nullopt);
+                        if (!pathOpt) return;
+
+                        auto& inputs = GDH::ReplayEngine::get().get_input_frames();
+                        std::string contents;
+                        for (const auto& frame : inputs) {
+                            contents += fmt::format("{} {} {}\n",
+                                static_cast<int64_t>(frame.frame),
+                                frame.down ? 1 : 0,
+                                frame.isPlayer2 ? 1 : 0
+                            );
+                        }
+
+                        if (!geode::utils::file::writeString(*pathOpt, contents)) {
+                            GDH::MaterialLayer(FLAlertLayer::create("Export", "Failed to write file", "OK"))->show();
+                            return;
+                        }
+
+                        GDH::MaterialLayer(FLAlertLayer::create("Export", "Macro exported successfully!", "OK"))->show();
+                    }
+                );
+            });
+
+            addButton("Flip Push/Release", 190.f, 60.f, 150.f, [this] {
+                for (auto& frame : GDH::ReplayEngine::get().get_input_frames()) {
+                    frame.down = !frame.down;
+                }
+                refresh();
+            });
+        }
+
+        auto shiftLabel = geode::Label::create("Shift:", "GoogleSans.fnt"_spr);
+        shiftLabel->setAnchorPoint({0.f, 0.5f});
+        shiftLabel->setScale(0.5f);
+        shiftLabel->setPosition({90.f, 130.f});
+        menu->addChild(shiftLabel);
+
+        createStyledInput(90.f, "0", m_shiftValue, "-0123456789", 175.f, 130.f, [this](const std::string& text) {
+            m_shiftValue = text;
+        });
+
+        addButton("Apply", 275.f, 130.f, 80.f, [this] {
+            auto offset = geode::utils::numFromString<int>(m_shiftValue);
+            if (offset.isErr()) return;
+
+            int64_t delta = offset.unwrap();
+            forCurrentFrames([delta](auto& frames) {
+                for (auto& frame : frames) {
+                    int64_t shifted = static_cast<int64_t>(frame.frame) + delta;
+                    frame.frame = static_cast<uint64_t>(std::max<int64_t>(0, shifted));
+                }
+            });
+
+            m_selectedIndex = -1;
+            refresh();
+        });
+    }
+
     void buildPhysicPage(CCMenu* menu, GDH::ReplayEngine& engine) {
         auto& frames = engine.get_physic_frames();
+        restoreSavedFrame(frames);
 
         if (frames.empty()) m_selectedIndex = -1;
         else if (m_selectedIndex >= (int)frames.size()) m_selectedIndex = (int)frames.size() - 1;
@@ -449,7 +899,7 @@ protected:
         m_page = std::clamp(m_page, 0, totalPages - 1);
 
         if (!frames.empty()) {
-            auto headerLabel = geode::Label::create("Sel                    Frame                    Player                          X                                          Y                                   YAccel", "GoogleSans.fnt"_spr);
+            auto headerLabel = geode::Label::create("Sel                    Frame                    Player                          X                                       Y                             YAccel", "GoogleSans.fnt"_spr);
             headerLabel->setAnchorPoint({0.f, 0.5f});
             headerLabel->setScale(0.4f);
             headerLabel->setPosition({25.f, 253.f});
@@ -532,22 +982,15 @@ protected:
 
         buildBottomControls(menu, frames, [this, &frames]() {
             physic_data newFrame{};
-            if (!frames.empty() && m_selectedIndex >= 0 && m_selectedIndex < (int)frames.size()) {
-                newFrame.frame = frames[m_selectedIndex].frame + 1;
-                newFrame.isPlayer2 = frames[m_selectedIndex].isPlayer2;
-                frames.insert(frames.begin() + m_selectedIndex + 1, newFrame);
-                m_selectedIndex++;
-            } else {
-                newFrame.frame = 0;
-                frames.push_back(newFrame);
-                m_selectedIndex = (int)frames.size() - 1;
-            }
-            m_page = m_selectedIndex / page_size;
+            insertAtCurrentFrame(frames, newFrame);
         });
+
+        saveState(frames);
     }
 
     void buildInputPage(CCMenu* menu, GDH::ReplayEngine& engine) {
         auto& frames = engine.get_input_frames();
+        restoreSavedFrame(frames);
 
         if (frames.empty()) m_selectedIndex = -1;
         else if (m_selectedIndex >= (int)frames.size()) m_selectedIndex = (int)frames.size() - 1;
@@ -556,7 +999,7 @@ protected:
         m_page = std::clamp(m_page, 0, totalPages - 1);
 
         if (!frames.empty()) {
-            auto headerLabel = geode::Label::create("Sel                         Frame                         Player                            Button                                    Action", "GoogleSans.fnt"_spr);
+            auto headerLabel = geode::Label::create("Sel                         Frame                         Player                            Button                               Action", "GoogleSans.fnt"_spr);
             headerLabel->setAnchorPoint({0.f, 0.5f});
             headerLabel->setScale(0.4f);
             headerLabel->setPosition({25.f, 253.f});
@@ -636,28 +1079,20 @@ protected:
         buildBottomControls(menu, frames, [this, &frames]() {
             input_data newFrame{};
             newFrame.button = 1;
-            if (!frames.empty() && m_selectedIndex >= 0 && m_selectedIndex < (int)frames.size()) {
-                newFrame.frame = frames[m_selectedIndex].frame + 1;
-                newFrame.isPlayer2 = frames[m_selectedIndex].isPlayer2;
-                frames.insert(frames.begin() + m_selectedIndex + 1, newFrame);
-                m_selectedIndex++;
-            } else {
-                newFrame.frame = 0;
-                frames.push_back(newFrame);
-                m_selectedIndex = (int)frames.size() - 1;
-            }
-            m_page = m_selectedIndex / page_size;
+            insertAtCurrentFrame(frames, newFrame);
         });
+
+        saveState(frames);
     }
 
     template <typename Frames>
-    void buildBottomControls(CCMenu* menu, Frames& frames, std::function<void()> makeNew) {
+    void buildBottomControls(CCMenu* menu, Frames& frames, geode::Function<void()> makeNew) {
         int totalPages = pageCount(frames);
 
         auto prevArrow = CCSprite::create("GDH_arrow.png"_spr);
         prevArrow->setScale(0.45f);
         auto prevBtn = CCMenuItemExt::createSpriteExtra(prevArrow, [this](auto) {
-            if (m_page > 0) { m_page--; refresh(); }
+            if (m_page > 0) { m_page--; m_selectedIndex = -1; refresh(); }
         });
         prevBtn->setPosition({20.f, 18.f});
         prevBtn->setEnabled(m_page > 0);
@@ -673,7 +1108,7 @@ protected:
         nextArrow->setScale(0.45f);
         nextArrow->setFlipX(true);
         auto nextBtn = CCMenuItemExt::createSpriteExtra(nextArrow, [this, totalPages](auto) {
-            if (m_page < totalPages - 1) { m_page++; refresh(); }
+            if (m_page < totalPages - 1) { m_page++; m_selectedIndex = -1; refresh(); }
         });
         nextBtn->setPosition({80.f, 18.f});
         nextBtn->setEnabled(m_page < totalPages - 1);
@@ -702,7 +1137,7 @@ protected:
         menu->addChild(goBtn);
 
         auto addSpr = ButtonSprite::create("Add", 55, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
-        auto addBtn = CCMenuItemExt::createSpriteExtra(addSpr, [this, makeNew](auto) {
+        auto addBtn = CCMenuItemExt::createSpriteExtra(addSpr, [this, makeNew = std::move(makeNew)](auto) mutable {
             makeNew();
             refresh();
         });
@@ -1053,6 +1488,13 @@ $execute {
         });
         editorButtonClick->setPosition({300.f, 55.f});
         engineTab->addChild(editorButtonClick);
+
+        auto mergeButton = ButtonSprite::create("Merge", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto mergeButtonClick = CCMenuItemExt::createSpriteExtra(mergeButton, [](CCMenuItemSpriteExtra* sender) {
+            MergeMacroLayer::create()->show();
+        });
+        mergeButtonClick->setPosition({300.f, 90.f});
+        engineTab->addChild(mergeButtonClick);
 
         auto recorderButton = ButtonSprite::create("Recorder", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
         auto recorderButtonClick = CCMenuItemExt::createSpriteExtra(recorderButton, [&engine, infoLabel](CCMenuItemSpriteExtra* sender) {

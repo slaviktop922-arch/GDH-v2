@@ -1,3 +1,20 @@
+# v5.1.0-beta.8
+- Fixed crashes related to the file system
+- Fixed a crash on exit when Discord RPC was enabled
+- Added scrollbars for better usability (Mobile)
+- Added Macro Search textbox
+- Added a swipe gesture to open the menu (Mobile)
+- Limited "Best Run" label to top 5 runs to reduce clutter (tag-configurable, needs to be readded)
+- Fixed the wave trail from the start when using Startpos Switcher
+- Fixed "Level Edit" adding unintended cheat things to online levels
+- Fixed unexpected behavior in Replay Engine
+- Added warning popups to Replay Engine (Mobile)
+- Macro Merger (PC/Android)
+- Improved Macro Editor for Mobile
+- Improved Internal Recorder
+- Lock Windows (PC)
+- 
+
 # v5.1.0-beta.7
 - Geode v6 / GD 2.2091 Port
 - CPS Labels tags are correctly separated (P1/P2/Both)
