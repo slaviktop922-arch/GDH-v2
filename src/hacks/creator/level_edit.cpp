@@ -22,15 +22,28 @@ class $modify(LevelEditPauseLayer, PauseLayer) {
         auto pl = PlayLayer::get();
         if (!pl || !pl->m_level || pl->m_level->m_levelType == GJLevelType::Editor) return;
 
-        auto menu = m_mainLayer ? m_mainLayer->getChildByType<cocos2d::CCMenu>(0) : nullptr;
-        if (!menu) return;
-
         auto spr = cocos2d::CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
         spr->setScale(0.788f);
 
         auto btn = CCMenuItemExt::createSpriteExtra(spr, [this](CCMenuItemSpriteExtra*) {
             this->onTryEdit(nullptr);
         });
+
+        if (m_mainLayer) {
+            if (auto menu = m_mainLayer->getChildByID("center-button-menu")) {
+                if (auto first = menu->getChildByType()) {
+                    menu->insertBefore(btn, first);
+                } else {
+                    menu->addChild(btn);
+                }
+
+                menu->updateLayout();
+                return;
+            }
+        }
+
+        auto menu = m_mainLayer ? m_mainLayer->getChildByType<cocos2d::CCMenu>(0) : nullptr;
+        if (!menu) return;
 
         auto buttons = cocos2d::CCArray::create();
         buttons->addObject(btn);
