@@ -1,3 +1,6 @@
+# v5.1.0-beta.9
+- Fixed Level Edit hack (again)
+
 # v5.1.0-beta.8
 - Fixed crashes related to the file system
 - Fixed a crash on exit when Discord RPC was enabled
