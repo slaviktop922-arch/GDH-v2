@@ -1,6 +1,7 @@
 #pragma once
 #include <Geode/Geode.hpp>
 #include "render_textute.hpp"
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <string>
@@ -40,6 +41,9 @@ namespace GDH {
         std::string audio_args = "-c:a aac -b:a 320k -ar 48000";
         
         float after_end_duration = 3.f;
+        float fade_in = 1.f;
+        float fade_out = 1.f;
+        bool play_level_complete = true;
 
         bool ultrafast = true;
 
@@ -50,12 +54,12 @@ namespace GDH {
         void resize_resolution(geode::Function<void()> action);
         void set_tick_rate(float tps) { tick_rate = tps > 0.f ? tps : 60.f; }
         
-        bool isRecording() const { return is_recording; }
+        bool isRecording() const { return is_recording.load(); }
 
     private:
         Recorder() = default;
 
-        bool is_recording = false;
+        std::atomic<bool> is_recording = false;
         bool needRevertOld = false;
         bool capture_started = false;
         uint64_t tick_index = 0;
@@ -68,6 +72,7 @@ namespace GDH {
         RenderTexture texture;
         std::vector<uint8_t> current_frame;
         bool frame_has_data = false;
+        float frame_gain = 1.f;
 
         std::mutex lock;
         std::condition_variable cv;
@@ -77,7 +82,9 @@ namespace GDH {
         cocos2d::CCSize originalScreenScale;
         cocos2d::CCSize newScreenScale;
 
-        void capture_frame();
+        void capture_frame(float gain);
+        float fade_gain(bool ending) const;
+        void apply_gain(std::vector<uint8_t>& frame, float gain) const;
         void setupResolution();
         
         #ifdef GEODE_IS_WINDOWS

@@ -63,6 +63,9 @@ void savePreset(asp::fs::PathView path, const GDH::Recorder& recorder) {
     contents += fmt::format("record_audio={}\n", recorder.record_audio ? 1 : 0);
     contents += fmt::format("no_rewind={}\n", recorder.no_rewind_on_restart ? 1 : 0);
     contents += fmt::format("after_end={}\n", recorder.after_end_duration);
+    contents += fmt::format("fade_in={}\n", recorder.fade_in);
+    contents += fmt::format("fade_out={}\n", recorder.fade_out);
+    contents += fmt::format("play_level_complete={}\n", recorder.play_level_complete ? 1 : 0);
     contents += fmt::format("music_volume={}\n", recorder.music_volume);
     contents += fmt::format("sfx_volume={}\n", recorder.sfx_volume);
 
@@ -95,6 +98,9 @@ void loadPreset(asp::fs::PathView path, GDH::Recorder& recorder) {
         else if (key == "record_audio") recorder.record_audio = (val == "1");
         else if (key == "no_rewind") recorder.no_rewind_on_restart = (val == "1");
         else if (key == "after_end") recorder.after_end_duration = geode::utils::numFromString<float>(val).unwrapOr(recorder.after_end_duration);
+        else if (key == "fade_in") recorder.fade_in = geode::utils::numFromString<float>(val).unwrapOr(recorder.fade_in);
+        else if (key == "fade_out") recorder.fade_out = geode::utils::numFromString<float>(val).unwrapOr(recorder.fade_out);
+        else if (key == "play_level_complete") recorder.play_level_complete = (val == "1");
         else if (key == "music_volume") recorder.music_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.music_volume);
         else if (key == "sfx_volume") recorder.sfx_volume = geode::utils::numFromString<int>(val).unwrapOr(recorder.sfx_volume);
     }
@@ -167,6 +173,17 @@ void drawRecorderInterface() {
     ImGui::SameLine();
     ImGui::PushItemWidth(layout.multipleScale(110.f));
     ImGuiH::DragFloat("##after_end", &recorder.after_end_duration, 0.1f, 0.f, 600.f, "After: %.1fs");
+
+    ImGui::Spacing();
+    ImGui::PushItemWidth(layout.multipleScale(120.f));
+    ImGuiH::DragFloat("##fade_in", &recorder.fade_in, 0.1f, 0.f, 60.f, "Fade In: %.1fs");
+
+    ImGui::SameLine();
+    ImGui::PushItemWidth(layout.multipleScale(120.f));
+    ImGuiH::DragFloat("##fade_out", &recorder.fade_out, 0.1f, 0.f, 60.f, "Fade Out: %.1fs");
+
+    ImGui::SameLine();
+    ImGuiH::Checkbox("Level Complete Sound", &recorder.play_level_complete);
 
     ImGui::Text("Resolution:");
     ImGui::Separator();
@@ -1149,7 +1166,7 @@ $execute {
         static bool onceResize = false;
         if (!onceResize && ImGui::IsPopupOpen("Pro Settings")) {
             onceResize = true;
-            ImGui::SetNextWindowSize({layout.multipleScale(800.f), layout.multipleScale(655.f)});
+            ImGui::SetNextWindowSize({layout.multipleScale(800.f), layout.multipleScale(700.f)});
         }
         
         if (ImGui::BeginPopupModal("Pro Settings", &isProSettingsOpen)) {

@@ -38,6 +38,14 @@ class $modify(PlayLayer) {
             if (m_progressBar) m_progressBar->setVisible(false);
         }
     }
+
+    void levelComplete() {
+        auto& recorder = GDH::Recorder::get();
+        bool testmode = m_isTestMode;
+        if (recorder.isRecording()) m_isTestMode = true;
+        PlayLayer::levelComplete();
+        m_isTestMode = testmode;
+    }
 };
 
 class $modify(LevelInfoLayer) {
@@ -85,8 +93,14 @@ class $modify(GJBaseGameLayer) {
 
 class $modify(FMODAudioEngine) {
     int playEffect(std::string path, float speed, float unknown, float volume) {
-        if (GDH::Recorder::get().isRecording() && path == "playSound_01.ogg")
-            path = "";
+        auto& recorder = GDH::Recorder::get();
+        if (recorder.isRecording()) {
+            if (path == "playSound_01.ogg")
+                path = "";
+
+            if (!recorder.play_level_complete && path == "endStart_02.ogg")
+                path = "";
+        }
 
         return FMODAudioEngine::playEffect(path, speed, unknown, volume);
     }

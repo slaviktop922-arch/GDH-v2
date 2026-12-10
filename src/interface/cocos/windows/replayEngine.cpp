@@ -35,7 +35,7 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(360.f, 280.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(360.f, 300.f, "GDH_square.png"_spr)) return false;
 
         auto& recorder = GDH::Recorder::get();
         auto winSize = m_mainLayer->getContentSize();
@@ -115,7 +115,7 @@ protected:
         });
         
         recordToggle->toggle(recorder.enabled);
-        recordToggle->setPosition({45.f, 225.f});
+        recordToggle->setPosition({45.f, 240.f});
         menu->addChild(recordToggle);
         
         createLabel("Record", {recordToggle->getPositionX() - 10.f + recordToggle->getScaledContentWidth(), recordToggle->getPositionY()}, 0.7f);
@@ -126,7 +126,7 @@ protected:
         });
         
         includeAudioToggle->toggle(recorder.record_audio);
-        includeAudioToggle->setPosition({153.f, 225.f});
+        includeAudioToggle->setPosition({153.f, 240.f});
         menu->addChild(includeAudioToggle);
         
         createLabel("Audio", {includeAudioToggle->getPositionX() - 10.f + includeAudioToggle->getScaledContentWidth(), includeAudioToggle->getPositionY()}, 0.7f);
@@ -137,7 +137,7 @@ protected:
         });
         
         ultraFastToggle->toggle(recorder.ultrafast);
-        ultraFastToggle->setPosition({260.f, 235.f});
+        ultraFastToggle->setPosition({260.f, 250.f});
         menu->addChild(ultraFastToggle);
         
         createLabel("Ultrafast", {ultraFastToggle->getPositionX() - 10.f + ultraFastToggle->getScaledContentWidth(), ultraFastToggle->getPositionY()}, 0.7f);
@@ -147,22 +147,22 @@ protected:
                 recorder.no_rewind_on_restart = !sender->isOn();
             });
         noRewindToggle->toggle(recorder.no_rewind_on_restart);
-        noRewindToggle->setPosition({260.f, 210.f});
+        noRewindToggle->setPosition({260.f, 225.f});
         menu->addChild(noRewindToggle);
         createLabel("No Rewind", {noRewindToggle->getPositionX() - 10.f + noRewindToggle->getScaledContentWidth(), noRewindToggle->getPositionY()}, 0.7f);
 
-        createLabel("Video Name:", {30.f, 180.f});
+        createLabel("Video Name:", {30.f, 195.f});
         nameInput = geode::TextInput::create(170.f, "video_name", "GoogleSans.fnt"_spr);
-        nameInput->setPosition({245.f, 180.f});
+        nameInput->setPosition({245.f, 195.f});
         nameInput->setString(recorder.videoName);
         nameInput->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.");
         nameInput->setCallback([&recorder](const std::string& text) { recorder.videoName = text; });
         menu->addChild(nameInput);
 
-        createLabel("Resolution / FPS:", {30.f, 145.f});
+        createLabel("Resolution / FPS:", {30.f, 160.f});
 
         widthInput = geode::TextInput::create(45.f, "W", "GoogleSans.fnt"_spr);
-        widthInput->setPosition({182.f, 145.f});
+        widthInput->setPosition({182.f, 160.f});
         widthInput->setString(std::to_string(recorder.width));
         widthInput->setFilter("1234567890");
         widthInput->setCallback([&recorder](const std::string& text) { 
@@ -171,10 +171,10 @@ protected:
         });
         menu->addChild(widthInput);
 
-        createLabel("x", {210.f, 145.f}, 0.5f);
+        createLabel("x", {210.f, 160.f}, 0.5f);
 
         heightInput = geode::TextInput::create(45.f, "H", "GoogleSans.fnt"_spr);
-        heightInput->setPosition({240.f, 145.f});
+        heightInput->setPosition({240.f, 160.f});
         heightInput->setString(std::to_string(recorder.height));
         heightInput->setFilter("1234567890");
         heightInput->setCallback([&recorder](const std::string& text) { 
@@ -183,10 +183,10 @@ protected:
         });
         menu->addChild(heightInput);
 
-        createLabel("@", {267.f, 145.f}, 0.5f);
+        createLabel("@", {267.f, 160.f}, 0.5f);
 
         fpsInput = geode::TextInput::create(40.f, "FPS", "GoogleSans.fnt"_spr);
-        fpsInput->setPosition({300.f, 145.f});
+        fpsInput->setPosition({300.f, 160.f});
         fpsInput->setString(std::to_string(recorder.fps));
         fpsInput->setFilter("1234567890");
         fpsInput->setCallback([&recorder](const std::string& text) { 
@@ -195,17 +195,17 @@ protected:
         });
         menu->addChild(fpsInput);
 
-        createLabel("Bitrate:", {30.f, 110.f});
+        createLabel("Bitrate:", {30.f, 125.f});
         bitrateInput = geode::TextInput::create(80.f, "e.g. 50M", "GoogleSans.fnt"_spr);
-        bitrateInput->setPosition({200.f, 110.f});
+        bitrateInput->setPosition({200.f, 125.f});
         bitrateInput->setFilter("0123456789MKmk");
         bitrateInput->setString(recorder.bitrate);
         bitrateInput->setCallback([&recorder](const std::string& text) { recorder.bitrate = text; });
         menu->addChild(bitrateInput);
 
-        createLabel("Music %:", {30.f, 75.f});
+        createLabel("Music %:", {30.f, 90.f});
         auto musicVolumeInput = geode::TextInput::create(45.f, "100", "GoogleSans.fnt"_spr);
-        musicVolumeInput->setPosition({105.f, 75.f});
+        musicVolumeInput->setPosition({105.f, 90.f});
         musicVolumeInput->setString(std::to_string(recorder.music_volume));
         musicVolumeInput->setFilter("0123456789");
         musicVolumeInput->setCallback([&recorder](const std::string& text) {
@@ -214,9 +214,9 @@ protected:
         });
         menu->addChild(musicVolumeInput);
 
-        createLabel("SFX %:", {140.f, 75.f});
+        createLabel("SFX %:", {140.f, 90.f});
         auto sfxVolumeInput = geode::TextInput::create(45.f, "100", "GoogleSans.fnt"_spr);
-        sfxVolumeInput->setPosition({210.f, 75.f});
+        sfxVolumeInput->setPosition({210.f, 90.f});
         sfxVolumeInput->setString(std::to_string(recorder.sfx_volume));
         sfxVolumeInput->setFilter("0123456789");
         sfxVolumeInput->setCallback([&recorder](const std::string& text) {
@@ -225,9 +225,9 @@ protected:
         });
         menu->addChild(sfxVolumeInput);
 
-        createLabel("After sec:", {240.f, 75.f});
+        createLabel("After sec:", {240.f, 90.f});
         auto afterEndInput = geode::TextInput::create(40.f, "3", "GoogleSans.fnt"_spr);
-        afterEndInput->setPosition({322.f, 75.f});
+        afterEndInput->setPosition({322.f, 90.f});
         afterEndInput->setString(fmt::format("{:.1f}", recorder.after_end_duration));
         afterEndInput->setFilter("0123456789.");
         afterEndInput->setCallback([&recorder](const std::string& text) {
@@ -235,6 +235,37 @@ protected:
             if (!value.isErr()) recorder.after_end_duration = std::clamp(value.unwrap(), 0.f, 600.f);
         });
         menu->addChild(afterEndInput);
+
+        createLabel("Fade In:", {25.f, 57.f}, 0.5f);
+        auto fadeInInput = geode::TextInput::create(40.f, "0", "GoogleSans.fnt"_spr);
+        fadeInInput->setPosition({95.f, 57.f});
+        fadeInInput->setString(fmt::format("{:.1f}", recorder.fade_in));
+        fadeInInput->setFilter("0123456789.");
+        fadeInInput->setCallback([&recorder](const std::string& text) {
+            auto value = geode::utils::numFromString<float>(text);
+            if (!value.isErr()) recorder.fade_in = std::clamp(value.unwrap(), 0.f, 60.f);
+        });
+        menu->addChild(fadeInInput);
+
+        createLabel("Fade Out:", {140.f, 57.f}, 0.5f);
+        auto fadeOutInput = geode::TextInput::create(40.f, "0", "GoogleSans.fnt"_spr);
+        fadeOutInput->setPosition({210.f, 57.f});
+        fadeOutInput->setString(fmt::format("{:.1f}", recorder.fade_out));
+        fadeOutInput->setFilter("0123456789.");
+        fadeOutInput->setCallback([&recorder](const std::string& text) {
+            auto value = geode::utils::numFromString<float>(text);
+            if (!value.isErr()) recorder.fade_out = std::clamp(value.unwrap(), 0.f, 60.f);
+        });
+        menu->addChild(fadeOutInput);
+
+        createLabel("Win Sound", {250.f, 57.f}, 0.5f);
+        auto levelSoundToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+            [&recorder](CCMenuItemToggler* sender) {
+                recorder.play_level_complete = !sender->isOn();
+            });
+        levelSoundToggle->toggle(recorder.play_level_complete);
+        levelSoundToggle->setPosition({320.f, 57.f});
+        menu->addChild(levelSoundToggle);
 
         auto createPresetBtn = [this, &recorder](const std::string& text, float x, int w, int h, int fps, const std::string& bitrate) {
             auto spr = ButtonSprite::create(text.c_str(), 45, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
@@ -249,7 +280,7 @@ protected:
                 fpsInput->setString(std::to_string(fps));
                 bitrateInput->setString(bitrate);
             });
-            btn->setPosition({x, 30.f});
+            btn->setPosition({x, 27.f});
             return btn;
         };
 
@@ -272,6 +303,8 @@ protected:
         applyStyle(musicVolumeInput);
         applyStyle(sfxVolumeInput);
         applyStyle(afterEndInput);
+        applyStyle(fadeInInput);
+        applyStyle(fadeOutInput);
 
         return true;
     }

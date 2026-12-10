@@ -35,12 +35,16 @@ void Recorder::start() {
     music_volume = std::clamp(music_volume, 0, 100);
     sfx_volume = std::clamp(sfx_volume, 0, 100);
     after_end_duration = std::clamp(after_end_duration, 0.f, 600.f);
+    fade_in = std::clamp(fade_in, 0.f, 60.f);
+    fade_out = std::clamp(fade_out, 0.f, 60.f);
 
     capture_started = false;
     tick_index = 0;
     frame_index = 0;
     after_end_frames = 0;
     after_end_frames_max = static_cast<uint64_t>(std::llround(std::max(0.f, after_end_duration) * fps));
+    const uint64_t fade_frames = static_cast<uint64_t>(std::llround(fade_out * fps));
+    if (after_end_frames_max < fade_frames) after_end_frames_max = fade_frames;
     tick_rate = static_cast<float>(fps);
     frame_has_data = false;
 
@@ -84,9 +88,12 @@ void Recorder::startWindowsEncoder() {
 
             if (frame_has_data) {
                 std::swap(local_frame, current_frame);
+                const float gain = frame_gain;
                 frame_has_data = false;
                 u_lock.unlock();
                 cv.notify_one();
+
+                if (gain < 1.f) apply_gain(local_frame, gain);
 
                 if (!process.m_stdin.write(local_frame.data(), local_frame.size())) {
                     geode::queueInMainThread([] { Recorder::get().force_stop = true; });
@@ -175,19 +182,24 @@ void Recorder::startAndroidEncoder() {
 
             if (frame_has_data) {
                 std::swap(local_frame, current_frame);
+                const float gain = frame_gain;
                 frame_has_data = false;
                 u_lock.unlock();
                 cv.notify_one();
 
+                if (gain < 1.f) apply_gain(local_frame, gain);
+
                 encoder->encode_frame(local_frame);
+                if (record_audio) {
+                    encoder->encode_audio(AudioRecorder::get().take_data());
+                }
             } else {
                 u_lock.unlock();
             }
         }
         
         if (record_audio) {
-            auto audio_samples = AudioRecorder::get().get_data();
-            encoder->finalize_with_audio(audio_samples);
+            encoder->encode_audio(AudioRecorder::get().take_data());
         }
 
         encoder->stop();
@@ -220,9 +232,10 @@ void Recorder::stop() {
     cv.notify_all();
 }
 
-void Recorder::capture_frame() {
+void Recorder::capture_frame(float gain) {
     std::unique_lock<std::mutex> u_lock(lock);
     cv.wait(u_lock, [this] { return !frame_has_data; });
+    frame_gain = gain;
     u_lock.unlock();
 
     texture.capture(PlayLayer::get(), lock, cv, current_frame, frame_has_data);
@@ -261,19 +274,51 @@ void Recorder::handle_recording() {
         static_cast<double>(tick_rate) / static_cast<double>(fps);
     if (static_cast<double>(tick_index) < frame_tick) return;
 
+    const float gain = fade_gain(playLayer->m_hasCompletedLevel);
+
     if (record_audio) {
         auto& audio = AudioRecorder::get();
         if (!audio.is_recording) {
             audio.start(fps, music_volume / 100.f, sfx_volume / 100.f);
         }
-        audio.advance();
+        audio.advance(gain);
     }
 
-    capture_frame();
+    capture_frame(gain);
     ++frame_index;
 
     if (playLayer->m_hasCompletedLevel) {
         ++after_end_frames;
+    }
+}
+
+float Recorder::fade_gain(bool ending) const {
+    float gain = 1.f;
+
+    if (fade_in > 0.f) {
+        gain = std::min(gain, static_cast<float>(frame_index) / (fade_in * static_cast<float>(fps)));
+    }
+
+    if (ending && fade_out > 0.f && after_end_frames_max > 0) {
+        const float fade_seconds = std::min(fade_out, static_cast<float>(after_end_frames_max) / static_cast<float>(fps));
+        const uint64_t left = after_end_frames < after_end_frames_max ? after_end_frames_max - after_end_frames : 0;
+        const float left_frames = left > 0 ? static_cast<float>(left - 1) : 0.f;
+        gain = std::min(gain, left_frames / (fade_seconds * static_cast<float>(fps)));
+    }
+
+    return std::clamp(gain, 0.f, 1.f);
+}
+
+void Recorder::apply_gain(std::vector<uint8_t>& frame, float gain) const {
+    uint8_t lut[256];
+    for (int i = 0; i < 256; ++i) {
+        lut[i] = static_cast<uint8_t>(static_cast<float>(i) * gain);
+    }
+
+    for (size_t i = 0; i + 3 < frame.size(); i += 4) {
+        frame[i] = lut[frame[i]];
+        frame[i + 1] = lut[frame[i + 1]];
+        frame[i + 2] = lut[frame[i + 2]];
     }
 }
 

@@ -13,6 +13,19 @@ class $modify(RecorderAudioEngine, FMODAudioEngine) {
     }
 };
 
+#ifdef GEODE_IS_WINDOWS
+AudioRecorder::WavHeader AudioRecorder::make_wav_header(int channels, int sampleRate, uint32_t dataSize) {
+    WavHeader header;
+    header.numChannels = static_cast<uint16_t>(channels);
+    header.sampleRate = static_cast<uint32_t>(sampleRate);
+    header.byteRate = header.sampleRate * header.numChannels * sizeof(float);
+    header.blockAlign = static_cast<uint16_t>(header.numChannels * sizeof(float));
+    header.subchunk2Size = dataSize;
+    header.chunkSize = 36 + dataSize;
+    return header;
+}
+#endif
+
 void AudioRecorder::init() {
     m_system = FMODAudioEngine::sharedEngine()->m_system;
     if (!m_system) return;
@@ -44,7 +57,14 @@ void AudioRecorder::init() {
             if (recorder.m_mixChannels == 0) {
                 recorder.m_mixChannels = inChannels;
             }
+            const size_t offset = recorder.m_data.size();
             recorder.m_data.insert(recorder.m_data.end(), inBuffer, inBuffer + static_cast<size_t>(length) * inChannels);
+            if (recorder.m_gain < 1.f) {
+                for (size_t i = offset; i < recorder.m_data.size(); ++i) {
+                    recorder.m_data[i] *= recorder.m_gain;
+                }
+            }
+            recorder.m_totalSamples += length;
         }
 
         return FMOD_OK;
@@ -72,6 +92,8 @@ void AudioRecorder::start(int fps, float musicVolume, float effectsVolume) {
         m_data.clear();
         m_mixChannels = 0;
         m_frames = 0;
+        m_totalSamples = 0;
+        m_gain = 1.f;
     }
 
     if (m_system->setOutput(FMOD_OUTPUTTYPE_NOSOUND_NRT) != FMOD_OK) {
@@ -91,6 +113,23 @@ void AudioRecorder::start(int fps, float musicVolume, float effectsVolume) {
         m_system->setOutput(FMOD_OUTPUTTYPE_AUTODETECT);
         return;
     }
+
+#ifdef GEODE_IS_WINDOWS
+    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path path = folder / audio_name;
+    (void)asp::fs::remove(path);
+    if (auto parent = path.parent()) {
+        (void)asp::fs::createDirAll(*parent);
+    }
+    auto file = asp::fs::File::create(path);
+    if (file) {
+        m_wav = std::move(file).unwrap();
+        m_wavDataSize = 0;
+        m_wavHeaderWritten = false;
+    } else {
+        geode::log::error("failed to create audio file");
+    }
+#endif
 
     if (auto engine = FMODAudioEngine::get()) {
         engine->setBackgroundMusicVolume(musicVolume);
@@ -121,27 +160,28 @@ void AudioRecorder::stop() {
         m_system->setOutput(FMOD_OUTPUTTYPE_AUTODETECT);
     }
 
-    #ifdef GEODE_IS_WINDOWS
-    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
-    asp::fs::Path path = folder / audio_name;
-    (void)asp::fs::remove(path);
-    save_to_wav(path);
-    #endif
+#ifdef GEODE_IS_WINDOWS
+    std::vector<float> chunk;
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        chunk.swap(m_data);
+    }
+    write_wav_chunk(chunk);
+    finish_wav();
+#endif
 }
 
-void AudioRecorder::advance() {
+void AudioRecorder::advance(float gain) {
     if (!is_recording || !m_system) return;
+
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_gain = std::clamp(gain, 0.f, 1.f);
+    }
 
     ++m_frames;
 
     const uint64_t target = m_frames * static_cast<uint64_t>(m_sampleRate) / static_cast<uint64_t>(m_fps);
-    const int fallbackChannels = m_channels > 0 ? m_channels : 2;
-
-    auto bufferedFrames = [this, fallbackChannels] {
-        int channels = m_mixChannels.load(std::memory_order_relaxed);
-        if (channels <= 0) channels = fallbackChannels;
-        return m_data.size() / static_cast<size_t>(channels);
-    };
 
     unsigned int bufferLength = 1024;
     int bufferCount = 2;
@@ -154,7 +194,7 @@ void AudioRecorder::advance() {
     for (int i = 0; i < maxUpdates; ++i) {
         {
             std::lock_guard<std::mutex> lock(m_lock);
-            if (bufferedFrames() >= target) return;
+            if (m_totalSamples >= target) break;
         }
 
         manual_update = true;
@@ -163,77 +203,66 @@ void AudioRecorder::advance() {
         } else if (m_system->update() != FMOD_OK) {
             manual_update = false;
             geode::log::error("audio update failed");
-            return;
+            break;
         }
         manual_update = false;
     }
-}
 
-void AudioRecorder::trim_locked() {
-    int channels = m_mixChannels.load(std::memory_order_relaxed);
-    if (channels <= 0) channels = m_channels;
-    if (channels <= 0 || m_fps <= 0) return;
-
-    const size_t target = static_cast<size_t>(m_frames * static_cast<uint64_t>(m_sampleRate) / static_cast<uint64_t>(m_fps)) * channels;
-    if (m_data.size() > target) {
-        m_data.resize(target);
+#ifdef GEODE_IS_WINDOWS
+    std::vector<float> chunk;
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        chunk.swap(m_data);
     }
+    write_wav_chunk(chunk);
+#endif
 }
 
-std::vector<float> AudioRecorder::get_data() {
+std::vector<float> AudioRecorder::take_data() {
     std::lock_guard<std::mutex> lock(m_lock);
-    trim_locked();
-
     std::vector<float> result;
     result.swap(m_data);
     return result;
 }
 
-void AudioRecorder::save_to_wav(asp::fs::PathView filename) {
-    std::lock_guard<std::mutex> lock(m_lock);
-    trim_locked();
-    if (m_data.empty()) return;
+#ifdef GEODE_IS_WINDOWS
+void AudioRecorder::write_wav_header(int channels, uint32_t dataSize) {
+    if (!m_wav) return;
+
+    WavHeader header = make_wav_header(channels, m_sampleRate, dataSize);
+    if (m_wav.seek(0).isErr()) return;
+
+    (void)m_wav.writeAll(std::span<const uint8_t>(
+        reinterpret_cast<const uint8_t*>(&header), sizeof(header)));
+}
+
+void AudioRecorder::write_wav_chunk(const std::vector<float>& samples) {
+    if (!m_wav || samples.empty()) return;
+
+    if (!m_wavHeaderWritten) {
+        int channels = m_mixChannels.load(std::memory_order_relaxed);
+        if (channels <= 0) channels = m_channels;
+        write_wav_header(channels, 0);
+        m_wavHeaderWritten = true;
+    }
+
+    const size_t bytes = samples.size() * sizeof(float);
+    if (m_wav.writeAll(std::span<const uint8_t>(
+            reinterpret_cast<const uint8_t*>(samples.data()), bytes)).isErr()) {
+        geode::log::error("failed to write audio data");
+        m_wav.close();
+        return;
+    }
+
+    m_wavDataSize += static_cast<uint32_t>(bytes);
+}
+
+void AudioRecorder::finish_wav() {
+    if (!m_wav) return;
 
     int channels = m_mixChannels.load(std::memory_order_relaxed);
     if (channels <= 0) channels = m_channels;
-    if (m_sampleRate <= 0 || channels <= 0) return;
-
-    if (auto parent = filename.parent()) {
-        (void)asp::fs::createDirAll(*parent);
-    }
-
-    auto fileRes = asp::fs::File::create(filename);
-    if (!fileRes) return;
-    auto file = std::move(fileRes).unwrap();
-
-    auto writeRaw = [&file](const void* ptr, size_t size) {
-        return file.writeAll(std::span<const uint8_t>(static_cast<const uint8_t*>(ptr), size)).isOk();
-    };
-
-    struct WavHeader {
-        char chunkId[4] = {'R', 'I', 'F', 'F'};
-        uint32_t chunkSize;
-        char format[4] = {'W', 'A', 'V', 'E'};
-        char subchunk1Id[4] = {'f', 'm', 't', ' '};
-        uint32_t subchunk1Size = 16;
-        uint16_t audioFormat = 3;
-        uint16_t numChannels;
-        uint32_t sampleRate;
-        uint32_t byteRate;
-        uint16_t blockAlign;
-        uint16_t bitsPerSample = 32;
-        char subchunk2Id[4] = {'d', 'a', 't', 'a'};
-        uint32_t subchunk2Size;
-    };
-
-    WavHeader header;
-    header.numChannels = static_cast<uint16_t>(channels);
-    header.sampleRate = static_cast<uint32_t>(m_sampleRate);
-    header.byteRate = header.sampleRate * header.numChannels * sizeof(float);
-    header.blockAlign = header.numChannels * sizeof(float);
-    header.subchunk2Size = static_cast<uint32_t>(m_data.size() * sizeof(float));
-    header.chunkSize = 36 + header.subchunk2Size;
-
-    writeRaw(&header, sizeof(header));
-    writeRaw(m_data.data(), m_data.size() * sizeof(float));
+    write_wav_header(channels, m_wavDataSize);
+    m_wav.close();
 }
+#endif
