@@ -14,11 +14,81 @@ GDH::Labels::Corner g_editCorner = GDH::Labels::Corner::Top_Left;
 GDH::Labels::Corner g_popupCorner;
 int g_popupId = 0;
 bool g_openPopup = false;
+bool g_openEmojiPopup = false;
 bool g_editPopup = false;
 bool g_updateSize = false;
 
 float g_newLabelSize = 0.35f;
 std::array<float, 4> g_newLabelColor = { 1.0f, 1.0f, 1.0f, 0.30f };
+
+// hate imgui and cocos, but it's actually real to load cocos sprites into imgui
+static bool emojiButton(char const* tag) {
+    auto frame = cocos2d::CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(GDH::Labels::getEmojiFrame(tag));
+
+    ImGui::PushID(tag);
+
+    float rowHeight = ImGui::GetFrameHeight();
+    bool clicked = ImGuiH::Button("##emoji", {ImGui::GetContentRegionAvail().x, rowHeight});
+
+    auto min = ImGui::GetItemRectMin();
+    auto* drawList = ImGui::GetWindowDrawList();
+    float iconSize = rowHeight - 6.f;
+    float iconX = min.x + ImGui::GetStyle().FramePadding.x + 2.f;
+    float iconY = min.y + 3.f;
+    float textX = iconX;
+
+    if (frame) {
+        auto* texture = frame->getTexture();
+        auto rect = frame->getRectInPixels();
+        float texWidth = static_cast<float>(texture->getPixelsWide());
+        float texHeight = static_cast<float>(texture->getPixelsHigh());
+
+        float left = rect.origin.x / texWidth;
+        float top = rect.origin.y / texHeight;
+        std::array<ImVec2, 4> uv;
+
+        if (frame->isRotated()) {
+            float right = (rect.origin.x + rect.size.height) / texWidth;
+            float bottom = (rect.origin.y + rect.size.width) / texHeight;
+            uv = {{{right, top}, {right, bottom}, {left, bottom}, {left, top}}};
+        } else {
+            float right = (rect.origin.x + rect.size.width) / texWidth;
+            float bottom = (rect.origin.y + rect.size.height) / texHeight;
+            uv = {{{left, top}, {right, top}, {right, bottom}, {left, bottom}}};
+        }
+
+        float drawW = iconSize;
+        float drawH = iconSize;
+        float aspect = rect.size.width / rect.size.height;
+        if (aspect > 1.f) drawH /= aspect;
+        else drawW *= aspect;
+
+        ImVec2 p1 = {iconX + (iconSize - drawW) * 0.5f, iconY + (iconSize - drawH) * 0.5f};
+        ImVec2 p2 = {p1.x + drawW, p1.y};
+        ImVec2 p3 = {p2.x, p1.y + drawH};
+
+        drawList->AddImageQuad(
+            (ImTextureID)(std::uintptr_t)texture->getName(),
+            p1, p2, p3, {p1.x, p3.y},
+            uv[0], uv[1], uv[2], uv[3]
+        );
+        textX = iconX + iconSize + 8.f;
+    }
+
+    ImVec4 textColor = ImGuiH::colorTable[
+        ImGui::IsItemActive() ? ImGuiH::Button_Foreground_Active :
+        ImGui::IsItemHovered() ? ImGuiH::Button_Foreground_Hover :
+        ImGuiH::Button_Foreground
+    ];
+    drawList->AddText(
+        {textX, min.y + (rowHeight - ImGui::GetTextLineHeight()) * 0.5f},
+        ImGui::ColorConvertFloat4ToU32(textColor),
+        tag
+    );
+
+    ImGui::PopID();
+    return clicked;
+}
 
 const std::vector<std::pair<const char*, const char*>> g_labelTemplates = {
     {"Attempts", "Attempt {attempt}"},
@@ -43,6 +113,7 @@ const std::vector<std::pair<const char*, const char*>> g_labelTemplates = {
     {"Practice Percent", "{practice_percent}%"},
     {"Rainbow Text", "Rainbow Text!!"},
     {"Replay Engine State", "{re_state}"},
+    {"Run Info", "{run_info}"},
     {"Session time", "{session_time}"},
     {"Testmode", "{testmode}"},
     {"Time (12h)", "{time_12}"},
@@ -61,8 +132,13 @@ void drawLabelCornerControls(GDH::Labels::Corner corner) {
     if (ImGuiH::Button("Add a label")) {
         g_popupCorner = corner;
         g_openPopup = true;
-    }
-    ImGui::SameLine();
+    } ImGui::SameLine();
+
+    if (ImGuiH::Button("Add Emoji")) {
+        g_popupCorner = corner;
+        g_openEmojiPopup = true;
+    } ImGui::SameLine();
+
     ImGui::TextDisabled("?");
     ImGuiH::Tooltip("Labels are shown top-to-bottom in their corners as added here.\n"
                     "Text labels support variables that get substituted to different things like current date, level progress, etc.\n"
@@ -199,6 +275,34 @@ $execute {
             ImGui::EndPopup();
         }
         ImGui::PopStyleColor();
+
+        if (g_openEmojiPopup) {
+            ImGui::OpenPopup("Add Emoji##Modal");
+            g_openEmojiPopup = false;
+        }
+
+        if (ImGui::BeginPopupModal("Add Emoji##Modal", 0, ImGuiWindowFlags_AlwaysAutoResize)) {
+            auto glow_in = ImGui::ColorConvertFloat4ToU32(ImGuiH::colorTable[ImGuiH::Glow_Popup_In]);
+            auto glow_out = ImGui::ColorConvertFloat4ToU32(ImGuiH::colorTable[ImGuiH::Glow_Popup_Out]);
+            ImGuiH::GlowWindow(glow_in, glow_out);
+
+            ImGui::BeginChild("##EmojiList", {layout.multipleScale(290.f), layout.multipleScale(680.f)}, false, ImGuiWindowFlags_AlwaysVerticalScrollbar);
+            for (auto& tag : GDH::Labels::getEmojiTags()) {
+                if (!emojiButton(tag.c_str())) continue;
+
+                GDH::Labels::Manager::get().labels[g_popupCorner].push_back(
+                    GDH::Labels::Label(tag, g_newLabelColor, g_newLabelSize)
+                );
+                g_updateSize = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndChild();
+
+            if (ImGuiH::Button("Close", {layout.multipleScale(290.f), 0})) {
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
 
         if (g_editPopup) {
             ImGui::OpenPopup("Editing the label");

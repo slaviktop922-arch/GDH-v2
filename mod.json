@@ -23,20 +23,28 @@
 		],
 		"files": ["res/eleonora.jpg"],
 		"fonts": {
-            "GoogleSans": {
-                "path": "res/GoogleSans-Regular.ttf",
-                "size": 80,
-                "charset": "32-126,1024-1279,8226"
-            }
-        }
+			"GoogleSans": {
+				"path": "res/GoogleSans-Regular.ttf",
+				"size": 80,
+				"charset": "32-126,1024-1279,8226"
+			}
+		}
 	},
 	"settings": {
-        "legacy-render": {
-            "name": "Legacy Render",
-            "description": "Possibly fix menu rendering issues on older devices",
-            "type": "bool",
-            "default": false,
+		"legacy-render": {
+			"name": "Legacy Render",
+			"description": "Possibly fix menu rendering issues on older devices",
+			"type": "bool",
+			"default": false,
 			"requires-restart": true
-        }
-    }
+		},
+		"open-menu": {
+			"type": "button",
+			"name": "Open GDH Menu",
+			"description": "Opens the GDH menu for your platform, in case you forgot the menu keybind",
+			"buttons": {
+				"open": "Open Menu"
+			}
+		}
+	}
 }

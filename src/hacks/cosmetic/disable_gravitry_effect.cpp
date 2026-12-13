@@ -1,7 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "../../core/gui.hpp"
 
-GUI_HACK_CREATE("Cosmetic", "Disable Gravity Effect", "Disables the scaling effect on all orbs", false);
+GUI_HACK_CREATE("Cosmetic", "Disable Gravity Effect", "Disables the effect that happens upon changing gravity", false);
 
 $execute {
     auto& gui = GDH::Gui::get();

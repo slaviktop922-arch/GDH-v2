@@ -5,6 +5,7 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
+#include <string_view>
 #include <algorithm>
 
 namespace GDH {
@@ -95,6 +96,7 @@ namespace GDH {
 
             std::vector<Run> m_bestRuns;
             double m_bestTime = 0.0;
+            float m_attemptStartPercent = 0.0f;
 
             void resetBestRun() {
                 m_bestRuns.clear();
@@ -131,6 +133,9 @@ namespace GDH {
         private:
             Manager() = default;
         };
+
+        std::vector<std::string> const& getEmojiTags();
+        char const* getEmojiFrame(std::string_view tag);
     }
 }
 

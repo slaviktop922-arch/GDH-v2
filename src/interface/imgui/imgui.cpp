@@ -519,6 +519,8 @@ void RenderRipPopup() {
 }
 
 void notifyUpdate() {
+    if (ImGui::IsPopupOpen("Eleonora (2021–2026)")) return;
+
     if (g_showUpdatePopup) {
         ImGui::OpenPopup("Update Available##Popup");
         g_showUpdatePopup = false;
@@ -707,11 +709,17 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
         
 		static bool inited = false;
         if (!inited) {
+            inited = true;
             GDH::Keybinds::get().addCallback("gui::toggle_ui", geode::Keybind(cocos2d::KEY_Tab, geode::KeyboardModifier::None),
                 [](bool repeat) {
                     ToggleUI();
                 }, true
             );
+
+            geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-menu").listen([](auto button) {
+                if (button != "open") return;
+                ToggleUI();
+            }).leak();
 
             auto mod = geode::Mod::get();
             
@@ -734,7 +742,6 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
             }).draw([] {
                 RenderMain();
             });
-            inited = true;
         }
 
 		return true;

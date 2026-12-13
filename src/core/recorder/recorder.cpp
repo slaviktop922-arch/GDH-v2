@@ -7,6 +7,10 @@
 #include "subprocess.hpp"
 #endif
 
+#ifdef GEODE_IS_DESKTOP
+#include "../../interface/imgui/widgetH.hpp"
+#endif
+
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
 #include "h264_encoder.hpp"
 #include "log_overlay.hpp"
@@ -16,6 +20,14 @@ using namespace GDH;
 
 void Recorder::start() {
     if (is_recording) return;
+
+    const bool low_bitrate = !bitrate.empty() && bitrate.back() != 'M' && bitrate.back() != 'm';
+
+    #ifdef GEODE_IS_DESKTOP
+    if (low_bitrate) {
+        ImGuiH::AddPopup("Bitrate is very low, encoder may crash. Use M, e.g. 50M");
+    }
+    #endif
     
     is_recording = true;
 
@@ -55,6 +67,11 @@ void Recorder::start() {
     startWindowsEncoder();
     #elif defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
     LogOverlay::get().create();
+    #ifdef GEODE_IS_ANDROID
+    if (low_bitrate) {
+        LogOverlay::get().add_log("[recorder] [warning] bitrate is very low, encoder may crash. Use M, e.g. 50M");
+    }
+    #endif
     startAndroidEncoder();
     #endif
 }
@@ -188,7 +205,9 @@ void Recorder::startAndroidEncoder() {
         encoder->stop();
 
         geode::queueInMainThread([] {
-            LogOverlay::get().destroy();
+            if (!Recorder::get().isRecording()) {
+                LogOverlay::get().destroy();
+            }
             GDH::MaterialLayer(FLAlertLayer::create("Encoder", "Recorder has finished working", "OK")
             )->show();
         });

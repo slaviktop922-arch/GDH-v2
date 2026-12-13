@@ -2,6 +2,7 @@
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <chrono>
+#include <string_view>
 #include "log_overlay.hpp"
 
 extern "C" {
@@ -14,7 +15,7 @@ extern "C" {
 
 class H264Encoder {
 public:
-    static void log_ffmpeg(const std::string& text, bool geode_log = true) {
+    static void log_ffmpeg(std::string_view text, bool geode_log = true) {
         if (geode_log) geode::log::debug("{}", text);
         LogOverlay::get().add_log(text);
     }

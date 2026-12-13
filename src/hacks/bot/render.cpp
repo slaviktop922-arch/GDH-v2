@@ -7,6 +7,7 @@
 #include <Geode/modify/UILayer.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include "../../core/recorder/recorder.hpp"
+#include "../../core/recorder/log_overlay.hpp"
 
 class $modify(PlayLayer) {
     struct Fields {
@@ -125,6 +126,7 @@ class $modify(RecorderCCDirector, cocos2d::CCDirector) {
 
         recorder.use_window_view();
         recorder.draw_preview();
+        LogOverlay::get().draw();
 
         m_pobOpenGLView->swapBuffers();
     }

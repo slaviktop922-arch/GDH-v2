@@ -16,7 +16,7 @@ protected:
     GDH::Labels::Corner m_corner;
     HacksTab* m_tab;
 
-    bool init(GDH::Labels::Corner corner, HacksTab* tab) {
+    bool init(GDH::Labels::Corner corner, HacksTab* tab, bool emojis) {
         if (!geode::Popup::init(300.f, 220.f, "GDH_square.png"_spr)) return false;
 
         m_corner = corner;
@@ -24,7 +24,7 @@ protected:
 
         auto winSize = m_mainLayer->getContentSize();
 
-        auto title = geode::Label::create("Add Label", "GoogleSans.fnt"_spr);
+        auto title = geode::Label::create(emojis ? "Add Emoji" : "Add Label", "GoogleSans.fnt"_spr);
         title->setPosition({winSize.width / 2, winSize.height - 18.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
@@ -57,12 +57,20 @@ protected:
             {"Player 2 Information", "{p2::x}{\\n}{p2::y}{\\n}{p2::y_vel}{\\n}P2Flip: {p2::is_upside_down}"},
             {"Rainbow Text", "Rainbow Text!!"},
             {"Replay Engine State", "{re_state}"},
+            {"Run Info", "{run_info}"},
             {"Session time", "{session_time}"},
             {"Testmode", "{testmode}"},
             {"Time (12h)", "{time_12}"},
             {"Time (24h)", "{time_24}"},
             {"Spacing", "SPACING"}
         };
+
+        if (emojis) {
+            templates.clear();
+            for (auto& tag : GDH::Labels::getEmojiTags()) {
+                templates.emplace_back(tag, tag);
+            }
+        }
 
         auto scroll = ScrollLayer::create({600.f, 180.f});
         scroll->setPosition({winSize.width / 2.f, winSize.height / 2 - 12.f});
@@ -88,7 +96,28 @@ protected:
             auto menu = CCMenu::create();
             menu->setContentSize({600.f, 25.f});
 
-            auto btnSprite = ButtonSprite::create(name.c_str(), 220, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+            auto btnSprite = ButtonSprite::create(emojis ? " " : name.c_str(), 220, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+
+            if (emojis) {
+                float centerY = btnSprite->getContentSize().height / 2.f;
+                if (char const* frame = GDH::Labels::getEmojiFrame(name)) {
+                    if (auto spr = CCSprite::createWithSpriteFrameName(frame)) {
+                        auto size = spr->getContentSize();
+                        spr->setScale(18.f / std::max(size.width, size.height));
+                        spr->setAnchorPoint({0.5f, 0.5f});
+                        spr->setPosition({21.f, centerY});
+                        btnSprite->addChild(spr);
+                    }
+                }
+
+                auto tagLabel = geode::Label::create(name, "GoogleSans.fnt"_spr);
+                tagLabel->disableEmojis();
+                tagLabel->setAnchorPoint({0.f, 0.5f});
+                tagLabel->setPosition({40.f, centerY});
+                tagLabel->setLimitLabelWidth(165.f, 0.5f, 0.1f);
+                btnSprite->addChild(tagLabel);
+            }
+            
             auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, name = name, value = value](auto) {
                 auto& manager = GDH::Labels::Manager::get();
                 if (name == "Spacing") {
@@ -131,7 +160,14 @@ protected:
 public:
     static AddLabelPopup* create(GDH::Labels::Corner corner, HacksTab* tab) {
         auto ret = new AddLabelPopup();
-        if (ret->init(corner, tab)) { ret->autorelease(); return ret; }
+        if (ret->init(corner, tab, false)) { ret->autorelease(); return ret; }
+        delete ret;
+        return nullptr;
+    }
+
+    static AddLabelPopup* createEmojis(GDH::Labels::Corner corner, HacksTab* tab) {
+        auto ret = new AddLabelPopup();
+        if (ret->init(corner, tab, true)) { ret->autorelease(); return ret; }
         delete ret;
         return nullptr;
     }
@@ -565,9 +601,11 @@ void refreshLabelsTab(HacksTab* tab) {
     });
     selectorRow->addChild(rightBtn);
 
-    auto spring = CCNode::create();
-    spring->setContentSize({75.f, 0.f});
-    selectorRow->addChild(spring);
+    auto addEmojiBtnSprite = ButtonSprite::create("Add Emoji", 70, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.6f);
+    auto addEmojiBtn = CCMenuItemExt::createSpriteExtra(addEmojiBtnSprite, [corner, tab](auto) {
+        AddLabelPopup::createEmojis(corner, tab)->show();
+    });
+    selectorRow->addChild(addEmojiBtn);
 
     auto addBtnSprite = ButtonSprite::create("Add Label", 70, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.6f);
     auto addBtn = CCMenuItemExt::createSpriteExtra(addBtnSprite, [corner, tab](auto) {
