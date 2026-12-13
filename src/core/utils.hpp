@@ -1,5 +1,9 @@
 #pragma once
+#include <cstdint>
 #include <string>
+#include <string_view>
+
+#include <Geode/Geode.hpp>
 
 namespace GDH { namespace Utils {
     

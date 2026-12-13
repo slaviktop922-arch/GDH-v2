@@ -46,11 +46,9 @@ static void renderTouches() {
     cocos2d::ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     std::erase_if(g_touches, [dt, fadeSpeed, maxOpacity](auto& item) {
-        auto* touch = item.first;
         auto& info = item.second;
 
         if (!info.released) {
-            info.lastPos = touch->getLocation();
             info.currentOpacity = std::min(maxOpacity, info.currentOpacity + fadeSpeed * dt);
         } else {
             info.currentOpacity -= fadeSpeed * dt;
@@ -58,7 +56,7 @@ static void renderTouches() {
         return info.currentOpacity <= 0.f;
     });
 
-    for (const auto& [touch, info] : g_touches) {
+    for (const auto& [id, info] : g_touches) {
         if (info.currentOpacity <= 0.f) continue;
 
         cocos2d::ccDrawColor4B(
@@ -115,21 +113,32 @@ class $modify(ShowTouchesCCTouchDispatcher, cocos2d::CCTouchDispatcher) {
     static void onModify(auto& self) {
         auto& gui = GDH::Gui::get();
         auto& hack = gui.getWindow("Cosmetic").findHackByName("Show Touches");
+        (void)self.setHookPriority("cocos2d::CCTouchDispatcher::touches", geode::Priority::VeryEarly);
         hack.addHookPtr(self.getHook("cocos2d::CCTouchDispatcher::touches"));
     }
 
     void touches(cocos2d::CCSet* pTouches, cocos2d::CCEvent* pEvent, unsigned int uIndex) {
-        auto& config = Config::get();
-        if (config.get<bool>("cosmetic.show_touches", false)) {
-            if (auto* touch = static_cast<cocos2d::CCTouch*>(pTouches->anyObject())) {
+        if (pTouches) {
+            for (auto* object : *pTouches) {
+                auto* touch = static_cast<cocos2d::CCTouch*>(object);
+                if (!touch) continue;
+
+                auto it = g_touches.find(touch);
+
                 switch (uIndex) {
                     case cocos2d::CCTOUCHBEGAN: {
                         g_touches[touch] = { touch->getLocation(), 0.f, false };
                     } break;
+                    case cocos2d::CCTOUCHMOVED: {
+                        if (it != g_touches.end() && !it->second.released) {
+                            it->second.lastPos = touch->getLocation();
+                        }
+                    } break;
                     case cocos2d::CCTOUCHENDED:
                     case cocos2d::CCTOUCHCANCELLED: {
-                        if (g_touches.contains(touch)) {
-                            g_touches[touch].released = true;
+                        if (it != g_touches.end()) {
+                            it->second.lastPos = touch->getLocation();
+                            it->second.released = true;
                         }
                     } break;
                     default: break;
@@ -142,6 +151,10 @@ class $modify(ShowTouchesCCTouchDispatcher, cocos2d::CCTouchDispatcher) {
 
 $execute {
     auto& hack = GDH::Gui::get().getWindow("Cosmetic").findHackByName("Show Touches");
+
+    hack.setHandler([](bool enabled) {
+        if (!enabled) g_touches.clear();
+    });
 
     hack.setCustomWindowImGui([
         fillKey = hack.formatAdditionalSetting("fill"),

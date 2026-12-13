@@ -84,7 +84,11 @@ void AudioRecorder::start(int fps, float musicVolume, float effectsVolume) {
 
     if (auto engine = FMODAudioEngine::get()) {
         m_previousMusicVolume = engine->getBackgroundMusicVolume();
+#ifdef GEODE_IS_MACOS
+        m_previousEffectsVolume = engine->m_sfxVolume;
+#else
         m_previousEffectsVolume = engine->getEffectsVolume();
+#endif
     }
 
     {

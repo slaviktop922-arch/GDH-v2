@@ -10,6 +10,7 @@ cache:
   key: ffmpeg-android-x264-v1
   paths:
     - .cache/ffmpeg/ffmpeg.7z
+    - .cache/ffmpeg/mac.7z
 
 stages:
   - build
@@ -60,6 +61,26 @@ build-android64:
     NAME: android64
     PRESET: android64
 
+build-macos:
+  extends: .build
+  image: ghcr.io/geode-sdk/geode:macos-$GEODE_VERSION
+  variables:
+    NAME: macos
+    PRESET: mac
+  before_script:
+    - apt-get update
+    - apt-get install -y p7zip-full || apt-get install -y 7zip
+    - mkdir -p .cache/ffmpeg
+    - |
+      if [ ! -f .cache/ffmpeg/mac.7z ]; then
+        curl -L -o .cache/ffmpeg/mac.7z https://gitlab.com/tobyadd/ffmpeg-osx-x264-dev/-/releases/build/downloads/ffmpeg.7z
+      fi
+    - $(command -v 7z || command -v 7zz) x .cache/ffmpeg/mac.7z -olibs -y
+    - |
+      if [ -f libs/ffmpeg/mac/libffmpegall.a ]; then
+        mv libs/ffmpeg/mac/libffmpegall.a libs/ffmpeg/mac/libffmpeg_all.a
+      fi
+
 combine:
   stage: combine
   image: ghcr.io/geode-sdk/geode:android-$GEODE_VERSION
@@ -67,6 +88,7 @@ combine:
     - build-windows
     - build-android32
     - build-android64
+    - build-macos
   script:
     - mkdir -p final_artifacts
     - FIRST=$(find artifacts -name "*.geode" | head -n 1)

@@ -26,11 +26,15 @@ using namespace geode::prelude;
 
 #include "windows/replayEngine.hpp"
 
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
+
 static bool g_show = false;
 
 static bool g_showThemeEditor = false;
 static bool g_reopenAfterTheme = false;
 static bool g_showUpdatePopup = false;
+static bool g_openRipPopup = false;
 
 static bool g_resetLayoutCalled = false;
 static bool g_hardRecalculation = false;
@@ -256,6 +260,12 @@ void SettingsRender() {
         ToggleUI();
     }
 
+    ImGuiH::SpaceSeparator();
+
+    if (ImGuiH::Button("In Memory of Eleonora", {ImGui::GetContentRegionAvail().x, 0})) {
+        g_openRipPopup = true;
+    }
+
     if (layoutManager.isCollecting()) {
         auto size = ImGui::GetWindowSize();
         layoutManager.addWindowInfo(windowName, size.x, size.y);
@@ -378,34 +388,134 @@ void RenderRecordingBadge() {
 void RenderVersionBadge() {
     ImGuiIO& io = ImGui::GetIO();
     auto& layout = GDH::Layout::Manager::get();
-    ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
     ImFont* font = ImGui::GetFont();
-    
-    float fontSize = layout.multipleScale(32); 
-    std::string versionText = geode::Mod::get()->getVersion().toVString();
 
-    ImVec2 labelSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, "GDH");
+    float fontSize = layout.multipleScale(32);
+    std::string versionText = geode::Mod::get()->getVersion().toVString();
     ImVec2 versionSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, versionText.c_str());
 
-    float pillWidth = layout.multipleScale(24.0f) + labelSize.x;
-    float pillHeight = labelSize.y + layout.multipleScale(10.0f);
-    float sidePadding = layout.multipleScale(12.0f); 
-    float totalWidth = sidePadding + pillWidth + layout.multipleScale(12.0f) + versionSize.x + sidePadding;
-    float totalHeight = pillHeight + layout.multipleScale(16.0f);
-
+    float pawSize = versionSize.y + layout.multipleScale(6.0f);
+    float sidePadding = layout.multipleScale(14.0f);
+    float gap = layout.multipleScale(12.0f);
     float screenPadding = layout.multipleScale(10.0f);
-    ImVec2 badgePosMin = ImVec2(io.DisplaySize.x - totalWidth - screenPadding, io.DisplaySize.y - totalHeight - screenPadding);
-    ImVec2 badgePosMax = ImVec2(io.DisplaySize.x - screenPadding, io.DisplaySize.y - screenPadding);
-    
-    ImVec2 pillPosMin = ImVec2(badgePosMin.x + sidePadding, badgePosMin.y + layout.multipleScale(8.0f));
-    ImVec2 pillPosMax = ImVec2(pillPosMin.x + pillWidth, pillPosMin.y + pillHeight);
-    drawList->AddRectFilled(badgePosMin, badgePosMax, ImGui::GetColorU32(IM_COL32(0, 0, 0, 125)), 999.f);
-    drawList->AddRectFilled(pillPosMin, pillPosMax, ImGui::GetColorU32(IM_COL32(213, 196, 255, 225)), 999.f);
-    
-    ImVec2 labelTextPos = ImVec2(pillPosMin.x + layout.multipleScale(12.0f), pillPosMin.y + layout.multipleScale(5.0f));
-    ImVec2 versionTextPos = ImVec2(pillPosMax.x + layout.multipleScale(12.0f), badgePosMin.y + layout.multipleScale(13.0f));
-    drawList->AddText(font, fontSize, labelTextPos, ImGui::GetColorU32(IM_COL32(33, 33, 78, 225)), "GDH");
-    drawList->AddText(font, fontSize, versionTextPos, ImGui::GetColorU32(IM_COL32(213, 196, 255, 225)), versionText.c_str());
+
+    float totalWidth = sidePadding + pawSize * 1.1f + gap + versionSize.x + sidePadding;
+    float totalHeight = pawSize + layout.multipleScale(16.0f);
+
+    ImVec2 badgeMin = ImVec2(io.DisplaySize.x - totalWidth - screenPadding, io.DisplaySize.y - totalHeight - screenPadding);
+    ImVec2 badgeMax = ImVec2(io.DisplaySize.x - screenPadding, io.DisplaySize.y - screenPadding);
+    dl->AddRectFilled(badgeMin, badgeMax, ImGui::GetColorU32(IM_COL32(0, 0, 0, 125)), 999.f);
+
+    ImU32 pawColor = ImGui::GetColorU32(IM_COL32(213, 196, 255, 225));
+    float cx = badgeMin.x + sidePadding + pawSize * 0.55f;
+    float top = badgeMin.y + (totalHeight - pawSize) / 2;
+
+    auto pt = [&](float x, float y) {
+        return ImVec2(cx + x * pawSize, top + y * pawSize);
+    };
+
+    auto toe = [&](float x, float y, float angle, float rxScale, float ryScale) {
+        float rx = pawSize * rxScale, ry = pawSize * ryScale;
+        ImVec2 c = pt(x, y);
+        for (int i = 0; i < 32; i++) {
+            float a = i * 2.0f * IM_PI / 32;
+            float ex = cosf(a) * rx, ey = sinf(a) * ry;
+            dl->PathLineTo(ImVec2(c.x + ex * cosf(angle) - ey * sinf(angle),
+                                  c.y + ex * sinf(angle) + ey * cosf(angle)));
+        }
+        dl->PathFillConvex(pawColor);
+    };
+
+    toe(-0.385f, 0.425f, -0.22f, 0.110f, 0.160f);
+    toe(-0.170f, 0.190f, -0.08f, 0.115f, 0.175f);
+    toe( 0.170f, 0.190f,  0.08f, 0.115f, 0.175f);
+    toe( 0.385f, 0.425f,  0.22f, 0.110f, 0.160f);
+
+    dl->PathLineTo(pt(0.0f, 0.40f));
+    dl->PathBezierCubicCurveTo(pt( 0.11f, 0.40f), pt( 0.18f, 0.52f), pt( 0.26f, 0.62f));
+    dl->PathBezierCubicCurveTo(pt( 0.39f, 0.72f), pt( 0.35f, 0.98f), pt( 0.21f, 0.98f));
+    dl->PathBezierCubicCurveTo(pt( 0.12f, 0.98f), pt( 0.07f, 0.92f), pt( 0.00f, 0.92f));
+    dl->PathBezierCubicCurveTo(pt(-0.07f, 0.92f), pt(-0.12f, 0.98f), pt(-0.21f, 0.98f));
+    dl->PathBezierCubicCurveTo(pt(-0.35f, 0.98f), pt(-0.39f, 0.72f), pt(-0.26f, 0.62f));
+    dl->PathBezierCubicCurveTo(pt(-0.18f, 0.52f), pt(-0.11f, 0.40f), pt( 0.00f, 0.40f));
+    dl->PathFillConcave(pawColor);
+
+    ImVec2 versionPos = ImVec2(cx + pawSize * 0.55f + gap, badgeMin.y + (totalHeight - versionSize.y) / 2);
+    dl->AddText(font, fontSize, versionPos, pawColor, versionText.c_str());
+}
+
+void RenderRipPopup() {
+    struct Image { GLuint id = 0; int width = 0, height = 0; };
+
+    if (g_openRipPopup) {
+        g_openRipPopup = false;
+        ImGui::OpenPopup("Eleonora (2021–2026)");
+    }
+
+    static Image image = [] {
+        Image img;
+        std::string path = (geode::Mod::get()->getResourcesDir() / "eleonora.jpg").string();
+        unsigned char* pixels = stbi_load(path.c_str(), &img.width, &img.height, nullptr, 4);
+        if (!pixels) return img;
+
+        glGenTextures(1, &img.id);
+        cocos2d::ccGLBindTexture2D(img.id);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, img.width, img.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+        stbi_image_free(pixels);
+        return img;
+    }();
+
+    auto& config = Config::get();
+    static bool ripOnce = config.get<bool>("rest_in_peace", false);
+    if (!ripOnce) {
+        ripOnce = true;
+        ImGui::OpenPopup("Eleonora (2021–2026)");
+    }
+
+    auto& layout = GDH::Layout::Manager::get();
+
+    if (ImGui::IsPopupOpen("Eleonora (2021–2026)")) {
+        ImGui::SetNextWindowSize(ImVec2(layout.multipleScale(520.0f), 0.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    }
+
+    if (ImGui::BeginPopupModal("Eleonora (2021–2026)", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
+        auto glow_in = ImGui::ColorConvertFloat4ToU32(ImGuiH::colorTable[ImGuiH::Glow_Popup_In]);
+        auto glow_out = ImGui::ColorConvertFloat4ToU32(ImGuiH::colorTable[ImGuiH::Glow_Popup_Out]);
+        ImGuiH::GlowWindow(glow_in, glow_out);
+
+        if (image.id) {
+            float size = layout.multipleScale(240.0f);
+            float imgWidth = size * image.width / image.height;
+            float availWidth = ImGui::GetContentRegionAvail().x;
+            if (availWidth > imgWidth) {
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availWidth - imgWidth) * 0.5f);
+            }
+            ImGui::Image((ImTextureID)(intptr_t)image.id, ImVec2(imgWidth, size));
+        }
+
+        float oldScale = ImGui::GetFont()->Scale;
+        ImGui::GetFont()->Scale = layout.multipleScale(22.0f) / ImGui::GetFontSize();
+        ImGui::PushFont(ImGui::GetFont());
+
+        ImGui::TextWrapped("this is probably the most tragic moment that could happen in my life. i have a cat, my beloved pet for 5 years, she was always calm, caring, always purring next to me and just living her best life. for the past six months she's had digestive issues and threw up from time to time, but even after that she'd still stay close and purr next to me. this morning, following her usual schedule, i gave her the meds the vet prescribed for what she's been dealing with over the past half year. she was running around and happy. unfortunately, i wasn't with her during those first crucial minutes and i can't really tell what actually happened, whether she was just being goofy and hit her head on the floor like my family told me, or if she suddenly felt sick and fell through no fault of her own. it's really hard to process all of this considering how much positivity and love she gave me all this time.\n\nrest in peace Eleonora (2021-2026)");
+
+        ImGui::GetFont()->Scale = oldScale;
+        ImGui::PopFont();
+
+        if (ImGuiH::Button("Rest in peace", {ImGui::GetContentRegionAvail().x, layout.multipleScale(24.0f)})) {
+            config.set<bool>("rest_in_peace", true);
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
 }
 
 void notifyUpdate() {
@@ -492,6 +602,7 @@ void RenderMain() {
     }
 
     RenderVersionBadge();
+    RenderRipPopup(); 
     SettingsRender();
     notifyUpdate();
 
@@ -534,7 +645,7 @@ void RenderMain() {
 
             if (hack.isCheating()) ImGui::PopStyleColor();
 
-            ImGuiH::Tooltip(hack.getDesc().c_str(), !hack.getDesc().empty() && ImGui::IsItemHovered());
+            ImGuiH::Tooltip(hack.getDesc().c_str(), !hack.getDesc().empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled));
 
             if (hack.avaibleCustomWindowImGui()) {
                 ImGui::SameLine();
@@ -604,11 +715,7 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
 
             auto mod = geode::Mod::get();
             
-            #ifndef GEODE_IS_MACOS
             ImGuiCocos::get().setForceLegacy(mod->getSettingValue<bool>("legacy-render"));
-            #else
-            ImGuiCocos::get().setForceLegacy(true);
-            #endif
 
             ImGuiCocos::get().setup([] {
                 auto& config = Config::get();

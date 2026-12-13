@@ -19,19 +19,39 @@ $execute {
         static bool showTpsWarning = false;
         static bool hasShownThisSession = false;
 
+        #ifdef GEODE_IS_MACOS
+        const bool sdlMissing = geode::Loader::get()->getLoadedMod("zmx.sdl") == nullptr;
+        #endif
+
         // ImGuiWidgetConfig::DrawValueToggle("fps_value", 1, 1, FLT_MAX, 60.f, "%0.f FPS");
         // ImGuiWidgetConfig::DrawValueToggle("tps_value", 1, 1, FLT_MAX, 240.f, "%0.f TPS");
 
+        #ifdef GEODE_IS_MACOS
+        bool sdlWidgetHovered = false;
+        ImGui::BeginDisabled(sdlMissing);
+        #endif
+
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - layout.multipleScale(52.f));
         if (ImGuiWidgetConfig::DragFloat("##FPS_Value", "invisible.fps::value", 1, 1, FLT_MAX, 60.f, "%.2f FPS")) {
-            auto& hack = gui.getWindow("Invisible").findHackByName("FPS");  
+            auto& hack = gui.getWindow("Invisible").findHackByName("FPS");
             if (hack.getEnabled()) {
                 hack.disable();
                 hack.enable();
             }
         }
+        #ifdef GEODE_IS_MACOS
+        sdlWidgetHovered |= ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+        #endif
         ImGui::SameLine();
         ImGuiWidgetConfig::HackCheckbox("##FPS_Enabled", "invisible.fps", false);
+        #ifdef GEODE_IS_MACOS
+        sdlWidgetHovered |= ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+        ImGui::EndDisabled();
+
+        if (sdlMissing && sdlWidgetHovered) {
+            ImGuiH::Tooltip("Install SDL Mod (zmx.sdl) to use this");
+        }
+        #endif
 
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - layout.multipleScale(52.f));
         if (ImGuiWidgetConfig::DragFloat("##TPS_Value", "invisible.tps::value", 1, 1, FLT_MAX, 240.f, "%.2f TPS")) {
@@ -100,7 +120,7 @@ $execute {
             ImGui::EndPopup();
         }
 
-        #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_INTEL_MAC)
+        #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_MACOS)
 
         ImGuiH::SpaceSeparator();
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
@@ -137,11 +157,20 @@ $execute {
 
         ImGuiH::SpaceSeparator();
 
+        #ifdef GEODE_IS_MACOS
+        ImGui::BeginDisabled(sdlMissing);
+        #endif
         ImGuiWidgetConfig::HackCheckbox("Vertical Sync", "invisible.vertical_sync", false);
+        #ifdef GEODE_IS_MACOS
+        if (sdlMissing && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGuiH::Tooltip("Install SDL Mod (zmx.sdl) to use this");
+        }
+        ImGui::EndDisabled();
+        #endif
 
         ImGuiWidgetConfig::Checkbox("Real Time (Lock Delta)", "invisible.lock_delta::real_time", true);
 
-        #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_INTEL_MAC)
+        #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_MACOS)
         if (ImGuiWidgetConfig::Checkbox("Sync TPS with Lock DT", "invisible.lock_delta::sync_tps", true)) {
             if (config.get<bool>("invisible.lock_delta::sync_tps", true)) {
                 auto value = config.get<float>("invisible.tps::value", 240.f);

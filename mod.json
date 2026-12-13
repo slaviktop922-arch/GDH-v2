@@ -2,7 +2,8 @@
 	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
-		"android": "2.2091"
+		"android": "2.2091",
+		"mac": "2.2091"
 	},
 	"id": "tobyadd.gdh",
 	"name": "GDH",
@@ -20,11 +21,12 @@
 		"sprites": [
 			"res/*.png"
 		],
+		"files": ["res/eleonora.jpg"],
 		"fonts": {
             "GoogleSans": {
                 "path": "res/GoogleSans-Regular.ttf",
                 "size": 80,
-				"charset": "32-126,1024-1279,8226"
+                "charset": "32-126,1024-1279,8226"
             }
         }
 	},

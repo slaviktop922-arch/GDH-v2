@@ -5,6 +5,7 @@
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/modify/UILayer.hpp>
+#include <Geode/modify/CCDirector.hpp>
 #include "../../core/recorder/recorder.hpp"
 
 class $modify(PlayLayer) {
@@ -15,11 +16,14 @@ class $modify(PlayLayer) {
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, dontCreateObjects)) return false;
-        m_fields.self();
-        
-        auto pl = PlayLayer::get();
         auto& recorder = GDH::Recorder::get();
+
+        if (recorder.isRecording()) recorder.use_record_view();
+        bool result = PlayLayer::init(level, dontCreateObjects);
+        recorder.use_window_view();
+
+        if (!result) return false;
+        m_fields.self();
 
         if (!recorder.isRecording()) {
             auto time = geode::localtime(std::time(nullptr));
@@ -30,9 +34,12 @@ class $modify(PlayLayer) {
     }
 
     void setupHasCompleted() {
-        PlayLayer::setupHasCompleted();
-
         auto& recorder = GDH::Recorder::get();
+
+        if (recorder.isRecording()) recorder.use_record_view();
+        PlayLayer::setupHasCompleted();
+        recorder.use_window_view();
+
         if (recorder.isRecording()) {
             if (m_percentageLabel) m_percentageLabel->setVisible(false);
             if (m_progressBar) m_progressBar->setVisible(false);
@@ -63,7 +70,7 @@ class $modify(LevelInfoLayer) {
     }
 };
 
-class $modify(EditLevelLayer) {
+class $modify(RenderEditLevelLayer, EditLevelLayer) {
     bool init(GJGameLevel *level) {
         if (!EditLevelLayer::init(level)) return false;
 
@@ -88,6 +95,38 @@ class $modify(GJBaseGameLayer) {
         recorder.handle_recording();
 
         GJBaseGameLayer::update(dt);
+    }
+
+    void createBackground(int background) {
+        GDH::Recorder::get().with_window_view([this, background] {
+            GJBaseGameLayer::createBackground(background);
+        });
+    }
+};
+
+class $modify(RecorderCCDirector, cocos2d::CCDirector) {
+    void drawScene() {
+        auto& recorder = GDH::Recorder::get();
+        auto pl = PlayLayer::get();
+
+        if (!recorder.isRecording() || !pl || pl->m_isPaused || !pl->m_started) {
+            recorder.release_view();
+            CCDirector::drawScene();
+            return;
+        }
+
+        calculateDeltaTime();
+
+        recorder.use_record_view();
+        recorder.fit_shader_layer();
+
+        if (!m_bPaused) m_pScheduler->update(m_fDeltaTime);
+        if (m_pNextScene) setNextScene();
+
+        recorder.use_window_view();
+        recorder.draw_preview();
+
+        m_pobOpenGLView->swapBuffers();
     }
 };
 

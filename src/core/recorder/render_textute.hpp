@@ -10,6 +10,7 @@ private:
     unsigned m_height = 0;
     unsigned m_fbo = 0;
     cocos2d::CCTexture2D* m_texture = nullptr;
+    cocos2d::CCSprite* m_preview = nullptr;
     bool m_initialized = false;
 
 public:
@@ -20,4 +21,5 @@ public:
     void cleanup();
 
     void capture(cocos2d::CCNode* target_node, std::mutex& lock, std::condition_variable& cv, std::vector<uint8_t>& data, bool& frame_has_data);
+    void draw_preview();
 };

@@ -51,29 +51,12 @@ void Recorder::start() {
     current_frame.resize(width * height * 4, 0);
     texture.init(width, height);
 
-    setupResolution();
-
     #ifdef GEODE_IS_WINDOWS
     startWindowsEncoder();
     #elif defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
     LogOverlay::get().create();
     startAndroidEncoder();
     #endif
-}
-
-void Recorder::setupResolution() {
-    auto view = cocos2d::CCEGLView::get();
-    if (!view) return;
-
-    oldDesignResolution = view->getDesignResolutionSize();
-    float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-    newDesignResolution = cocos2d::CCSize(std::round(320.f * aspectRatio), 320.f);
-
-    originalScreenScale = cocos2d::CCSize(view->m_fScaleX, view->m_fScaleY);
-    newScreenScale = cocos2d::CCSize(
-        static_cast<float>(width) / newDesignResolution.width, 
-        static_cast<float>(height) / newDesignResolution.height
-    );
 }
 
 #ifdef GEODE_IS_WINDOWS
@@ -219,7 +202,6 @@ void Recorder::stop() {
 
     texture.cleanup();
 
-    needRevertOld = true;
     force_stop = false;
 
     AudioRecorder::get().stop();
@@ -340,37 +322,95 @@ void Recorder::compile_command() {
     command += fmt::format(" -an \"{}\\{}\"", folder.string(), videoName);
 }
 
-void Recorder::resize_resolution(geode::Function<void()> action) {
-    auto view = cocos2d::CCEGLView::get();
+static void set_frame_size(cocos2d::CCSize size) {
+    auto director = cocos2d::CCDirector::get();
 
-    if (needRevertOld) {
-        if (oldDesignResolution.width != 0 && oldDesignResolution.height != 0 && view) {
-            cocos2d::CCDirector::get()->m_obWinSizeInPoints = oldDesignResolution;
-            view->setDesignResolutionSize(oldDesignResolution.width, oldDesignResolution.height, ResolutionPolicy::kResolutionExactFit);
-            view->m_fScaleX = originalScreenScale.width;
-            view->m_fScaleY = originalScreenScale.height;
-        }
-        needRevertOld = false;
-    }
+    cocos2d::CCEGLView::get()->CCEGLViewProtocol::setFrameSize(size.width, size.height);
+    director->updateScreenScale(size);
+    director->setViewport();
+    director->setProjection(cocos2d::kCCDirectorProjection2D);
+}
 
-    if (!is_recording || (PlayLayer::get() && PlayLayer::get()->m_isPaused)) {
+static void resize_shader_layer(ShaderLayer* layer, cocos2d::CCSize size) {
+    auto director = cocos2d::CCDirector::get();
+    auto win_size = director->getWinSize();
+
+    layer->m_screenSize = size;
+    layer->m_scaleFactor = size.height / win_size.height;
+    layer->m_aspectRatio = size.width / size.height;
+
+    float content_scale = director->getContentScaleFactor();
+    director->setContentScaleFactor(1.f);
+    auto render_texture = cocos2d::CCRenderTexture::create(size.width, size.height, cocos2d::kCCTexture2DPixelFormat_RGBA8888);
+    director->setContentScaleFactor(content_scale);
+
+    layer->m_renderTexture->release();
+    layer->m_renderTexture = render_texture;
+    layer->m_renderTexture->retain();
+
+    auto texture = render_texture->getSprite()->getTexture();
+    layer->m_sprite->setTexture(texture);
+    layer->m_sprite->setTextureRect({-1.f, -1.f, size.width + 2.f, size.height + 2.f});
+
+    layer->m_textureContentSize = texture->getContentSize();
+    layer->m_targetTextureSize = size;
+    layer->m_targetTextureSizeExtra = cocos2d::CCSize(0.f, 0.f);
+    layer->m_state.m_textureScaleX = size.width / win_size.width;
+    layer->m_state.m_textureScaleY = size.height / win_size.height;
+}
+
+cocos2d::CCSize Recorder::record_frame() const {
+    float factor = geode::utils::getDisplayFactor();
+    return cocos2d::CCSize(static_cast<float>(width) / factor, static_cast<float>(height) / factor);
+}
+
+void Recorder::use_record_view() {
+    if (record_view) return;
+
+    window_frame = cocos2d::CCEGLView::get()->getFrameSize();
+    set_frame_size(record_frame());
+    record_view = true;
+}
+
+void Recorder::use_window_view() {
+    if (!record_view) return;
+
+    set_frame_size(window_frame);
+    record_view = false;
+}
+
+void Recorder::with_window_view(geode::Function<void()> action) {
+    if (!record_view) {
         action();
         return;
     }
-    
-    if (newDesignResolution.width != 0 && newDesignResolution.height != 0) {    
-        cocos2d::CCDirector::get()->m_obWinSizeInPoints = newDesignResolution;        
-        view->setDesignResolutionSize(newDesignResolution.width, newDesignResolution.height, ResolutionPolicy::kResolutionExactFit);
-        view->m_fScaleX = newScreenScale.width;
-        view->m_fScaleY = newScreenScale.height;
-    }
 
+    set_frame_size(window_frame);
     action();
+    set_frame_size(record_frame());
+}
 
-    if (oldDesignResolution.width != 0 && oldDesignResolution.height != 0) {
-        cocos2d::CCDirector::get()->m_obWinSizeInPoints = oldDesignResolution;
-        view->setDesignResolutionSize(oldDesignResolution.width, oldDesignResolution.height, ResolutionPolicy::kResolutionExactFit);
-        view->m_fScaleX = originalScreenScale.width;
-        view->m_fScaleY = originalScreenScale.height;
-    }
+void Recorder::fit_shader_layer() {
+    auto layer = GJBaseGameLayer::get();
+    if (!layer || !layer->m_shaderLayer) return;
+
+    auto shader = layer->m_shaderLayer;
+    cocos2d::CCSize size(static_cast<float>(width), static_cast<float>(height));
+    shader_fitted = true;
+
+    if (shader->m_screenSize.equals(size) && shader->m_targetTextureSize.equals(size)) return;
+    resize_shader_layer(shader, size);
+}
+
+void Recorder::release_view() {
+    use_window_view();
+
+    if (!shader_fitted) return;
+    shader_fitted = false;
+
+    auto layer = GJBaseGameLayer::get();
+    if (!layer || !layer->m_shaderLayer) return;
+
+    float factor = geode::utils::getDisplayFactor();
+    resize_shader_layer(layer->m_shaderLayer, cocos2d::CCSize(window_frame.width * factor, window_frame.height * factor));
 }

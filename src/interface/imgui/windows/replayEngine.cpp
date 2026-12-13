@@ -220,6 +220,11 @@ void drawRecorderInterface() {
 
     ImGui::PushItemWidth(layout.multipleScale(50.f));
     ImGui::InputText("Bitrate", &recorder.bitrate); 
+    
+    #ifdef GEODE_IS_MACOS
+    ImGui::SameLine();
+    ImGuiH::Checkbox("Ultrafast Preset", &recorder.ultrafast);
+    #endif
 
     #ifdef GEODE_IS_WINDOWS
 
@@ -895,7 +900,7 @@ void GDH::UI::drawMacroEditor() {
                     geode::utils::file::pick(
                         geode::utils::file::PickMode::SaveFile,
                         geode::utils::file::FilePickOptions{
-                            .defaultPath = "macro.txt",
+                            .defaultPath = getFolderMacroPath() / "macro.txt",
                             .filters = { { "Text File", { "*.txt" } } }
                         }
                     ),

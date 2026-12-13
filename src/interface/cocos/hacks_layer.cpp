@@ -1,4 +1,5 @@
 #include "hacks_layer.hpp"
+#include "eleonora_popup.hpp"
 #include "../../core/config.hpp"
 #include "../../core/gui.hpp"
 #include "../../core/labels.hpp"
@@ -151,6 +152,13 @@ bool HacksLayer::init() {
     updateScrollbars();
 
     geode::queueInMainThread([&config] {
+        if (!config.get<bool>("rest_in_peace", false)) {
+            if (auto popup = EleonoraPopup::create()) {
+                popup->show();
+            }
+            return;
+        }
+
         if (config.get<bool>("ui.need_update", false) && config.get<bool>("ui.notify_updates", true)) {
             GDH::MaterialLayer(FLAlertLayer::create("A new update is available!", "Please open the Geode menu and download the latest GDH update to get new features and bug fixes", "OK"))->show();
             config.set<bool>("ui.need_update", false);

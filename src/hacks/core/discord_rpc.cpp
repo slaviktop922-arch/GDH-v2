@@ -3,7 +3,7 @@
 #include <Geode/Geode.hpp>
 #include <imgui-cocos.hpp>
 #include "../../core/gui.hpp"
-#include "discord_rpc.h"
+#include "discord_rpc.hpp"
 
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
@@ -20,7 +20,6 @@ class DiscordManager {
 private:
     bool m_running = false;
 
-    std::thread m_thread;
     int64_t rpcStartTime = 0;
 
     std::string m_state;
@@ -31,6 +30,7 @@ private:
     DiscordManager() = default;
 
     std::string getDifficultyKey(GJGameLevel* m_lvl) {
+        if (!m_lvl) return "na";
         if (std::string(m_lvl->m_creatorName) == "Player") return "editor";
 
         int stars = m_lvl->m_stars;
@@ -113,43 +113,28 @@ public:
     DiscordManager(const DiscordManager&) = delete;
     DiscordManager& operator=(const DiscordManager&) = delete;
 
-    // i hope that fixes unloading crash
-    ~DiscordManager() {
-        m_running = false;
-        if (m_thread.joinable()) {
-            m_thread.detach();
-        }
-    }
-
     void start() {
         if (m_running) return;
-        m_running = true;
+
+        Discord_Initialize("1516801396471627887");
+
         rpcStartTime = std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::system_clock::now().time_since_epoch()
         ).count();
-
-        DiscordEventHandlers handlers;
-        std::memset(&handlers, 0, sizeof(handlers));
-        Discord_Initialize("1516801396471627887", &handlers, 1, nullptr);
+        m_running = true;
 
         updatePresence(DiscordState::InMenu);
-
-        m_thread = std::thread([this]() {
-            while (m_running) {
-                Discord_RunCallbacks();
-                std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-            }
-        });
     }
 
     void stop() {
         if (!m_running) return;
         m_running = false;
-        if (m_thread.joinable()) m_thread.join();
-        Discord_ClearPresence();
+        Discord_Shutdown();
     }
 
     void updatePresence(DiscordState state, GJGameLevel* level = nullptr, int objectCount = 0) {
+        if (!m_running) return;
+
         DiscordRichPresence presence;
         std::memset(&presence, 0, sizeof(presence));
         presence.largeImageKey = "game_icon";
@@ -168,7 +153,8 @@ public:
             m_smallText = "";
         } else if (state == DiscordState::InEditor) {
             m_state = fmt::format("In Editor ({} objects)", objectCount);
-            m_details = level->m_levelName;
+            if (level) m_details = level->m_levelName;
+            else m_details.clear();
             m_smallKey = "editor";
             m_smallText = "Building a level";
         } else if (state == DiscordState::InLevel && level) {
@@ -198,7 +184,7 @@ public:
             presence.smallImageText = m_smallText.c_str();
         }
 
-        Discord_UpdatePresence(&presence);
+        Discord_UpdatePresence(presence);
     }
 };
 

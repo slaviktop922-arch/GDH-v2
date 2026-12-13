@@ -35,7 +35,7 @@ bool RenderTexture::init(unsigned width, unsigned height) {
         return false;
     }
 
-    m_texture->setAliasTexParameters();
+    m_texture->setAntiAliasTexParameters();
 
     glGenFramebuffers(1, &m_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
@@ -49,6 +49,12 @@ bool RenderTexture::init(unsigned width, unsigned height) {
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, old_fbo);
+
+    m_preview = CCSprite::createWithTexture(m_texture);
+    m_preview->setFlipY(true);
+    m_preview->setBlendFunc({GL_ONE, GL_ZERO});
+    m_preview->retain();
+
     m_initialized = true;
 
     return true;
@@ -60,6 +66,10 @@ void RenderTexture::cleanup() {
     if (m_fbo) {
         glDeleteFramebuffers(1, &m_fbo);
         m_fbo = 0;
+    }
+    if (m_preview) {
+        m_preview->release();
+        m_preview = nullptr;
     }
     if (m_texture) {
         m_texture->release();
@@ -95,4 +105,26 @@ void RenderTexture::capture(cocos2d::CCNode* target_node, std::mutex& lock, std:
 
     glBindFramebuffer(GL_FRAMEBUFFER, old_fbo);
     CCDirector::sharedDirector()->setViewport();
+}
+
+void RenderTexture::draw_preview() {
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glDisable(GL_SCISSOR_TEST);
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    if (m_initialized && m_preview) {
+        auto win_size = CCDirector::sharedDirector()->getWinSize();
+        auto size = m_preview->getContentSize();
+
+        m_preview->setScale(std::min(win_size.width / size.width, win_size.height / size.height));
+        m_preview->setPosition({win_size.width / 2.f, win_size.height / 2.f});
+
+        kmGLPushMatrix();
+        m_preview->visit();
+        kmGLPopMatrix();
+    }
+
+    if (scissor) glEnable(GL_SCISSOR_TEST);
 }

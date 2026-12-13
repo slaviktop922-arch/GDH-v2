@@ -493,7 +493,7 @@ namespace ImGuiH {
                     geode::utils::file::pick(
                         geode::utils::file::PickMode::SaveFile,
                         geode::utils::file::FilePickOptions{
-                            .defaultPath = "theme.json",
+                            .defaultPath = themeFilePath,
                             .filters = { { "JSON Theme File", { "*.json" } } }
                         }
                     ),
@@ -961,6 +961,7 @@ namespace ImGuiH {
         ImGuiContext& g = *GImGui;
         const ImGuiIO& io = g.IO;
         const float alpha = g.Style.Alpha;
+        const float deltaTime = std::min(io.DeltaTime, 0.033f);
 
         constexpr float SPD_IN = 22.f;
         constexpr float SPD_OUT = 14.f;
@@ -970,23 +971,23 @@ namespace ImGuiH {
 
         if (hovered)
         {
-            st.delay += io.DeltaTime;
+            st.delay += deltaTime;
             if (st.delay < DELAY_SEC)
             {
                 if (st.t > 0.f) {
-                    st.t -= st.t * ImMin(1.f, io.DeltaTime * SPD_OUT);
+                    st.t -= st.t * ImMin(1.f, deltaTime * SPD_OUT);
                     if (st.t < 0.003f) st.t = 0.f;
                 }
                 ImGui::GetForegroundDrawList();
                 return;
             }
-            st.t += (1.f - st.t) * ImMin(1.f, io.DeltaTime * SPD_IN);
+            st.t += (1.f - st.t) * ImMin(1.f, deltaTime * SPD_IN);
             if (1.f - st.t < 0.003f) st.t = 1.f;
         }
         else
         {
             st.delay = 0.f;
-            st.t -= st.t * ImMin(1.f, io.DeltaTime * SPD_OUT);
+            st.t -= st.t * ImMin(1.f, deltaTime * SPD_OUT);
             if (st.t < 0.003f) st.t = 0.f;
         }
 
@@ -1450,6 +1451,8 @@ namespace ImGuiH {
     void AddPopup(const std::string& caption, float time)
     {
         #ifdef GEODE_IS_DESKTOP
+        if (!ImGui::GetCurrentContext()) return;
+
         s_popups.insert(s_popups.begin(), {
             caption,
             static_cast<float>(ImGui::GetTime()) + time,

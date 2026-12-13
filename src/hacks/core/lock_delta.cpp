@@ -30,27 +30,16 @@ class $modify(LockDeltaCCScheduler, cocos2d::CCScheduler) {
 
         auto pl = PlayLayer::get();
         if (recorder.isRecording() && pl && !pl->m_isPaused) {
-            #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_ANDROID64) || defined(GEODE_IS_INTEL_MAC)
-
-            auto record_dt = 1.f / static_cast<float>(recorder.fps);
-            recorder.set_tick_rate(static_cast<float>(recorder.fps));
-
-            recorder.resize_resolution([this, record_dt] { CCScheduler::update(record_dt); });
-
-            #else
-
-            auto tps = config.get<float>("invisible.tps::value", 240.f);
+            auto tps = config.get<bool>("invisible.tps", false) ? config.get<float>("invisible.tps::value", 240.f) : 240.f;
             auto record_dt = 1.f / tps;
             recorder.set_tick_rate(tps);
 
-            auto start = std::chrono::high_resolution_clock::now();
-            using namespace std::literals;
-            do {
-                recorder.resize_resolution([this, record_dt] { CCScheduler::update(record_dt); });
-            } while (recorder.isRecording() && std::chrono::high_resolution_clock::now() - start < 50ms);
-            
-            #endif
+            auto frame = recorder.frames();
+            auto max_ticks = static_cast<int>(std::ceil(tps / static_cast<float>(recorder.fps))) + 1;
 
+            for (int i = 0; i < max_ticks && recorder.isRecording() && recorder.frames() == frame; ++i) {
+                CCScheduler::update(record_dt);
+            }
 
             g_left_over = 0.f;
             return;

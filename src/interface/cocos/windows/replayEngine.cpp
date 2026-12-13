@@ -866,7 +866,7 @@ protected:
                     geode::utils::file::pick(
                         geode::utils::file::PickMode::SaveFile,
                         geode::utils::file::FilePickOptions{
-                            .defaultPath = "macro.txt",
+                            .defaultPath = getFolderMacroPath() / "macro.txt",
                             .filters = { { "Text File", { "*.txt" } } }
                         }
                     ),

@@ -3,9 +3,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if ("${CMAKE_SYSTEM_NAME}" STREQUAL "iOS" OR IOS)
     set(CMAKE_OSX_ARCHITECTURES "arm64")
-else()
+elseif (NOT CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64")
-    # set(CMAKE_OSX_ARCHITECTURES "x86_64")
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
@@ -32,11 +31,6 @@ add_subdirectory(libs/imgui)
 CPMAddPackage("gh:prevter/gd-imgui-cocos#6383c75")
 
 # CPMAddPackage("gh:prevter/rock#main")
-
-if (WIN32)
-    add_subdirectory(libs/discord-rpc)
-    target_link_libraries(${PROJECT_NAME} discord-rpc)
-endif()
 
 target_link_libraries(${PROJECT_NAME} imgui-cocos imgui)
 
@@ -69,9 +63,12 @@ endif()
 if (APPLE)
     target_include_directories(${PROJECT_NAME} PRIVATE libs/ffmpeg/mac/include)
 
+    target_link_options(${PROJECT_NAME} PRIVATE "-Wl,-undefined,dynamic_lookup")
+
     target_link_libraries(${PROJECT_NAME} ${CMAKE_SOURCE_DIR}/libs/ffmpeg/mac/libffmpeg_all.a)
 
     target_link_libraries(${PROJECT_NAME}
+        "-framework VideoToolbox"
         "-framework CoreVideo"
         "-framework CoreMedia"
         "-framework CoreFoundation"
@@ -86,16 +83,10 @@ endif()
 
 setup_geode_mod(${PROJECT_NAME})
 
-# don't trust for now
-# if(DEFINED ENV{CI})
-#     set_target_properties(
-#         ${PROJECT_NAME} PROPERTIES
-#         UNITY_BUILD ON
-#         UNITY_BUILD_BATCH_SIZE 45
-#         UNITY_BUILD_UNIQUE_ID "GEODE_UNITY_NS_ID"
-#     )
-
-#     set_target_properties(GeodeBindings PROPERTIES
-#         UNITY_BUILD_BATCH_SIZE 300
-#     )
-# endif()
+if(DEFINED ENV{CI})
+    set_target_properties(
+        ${PROJECT_NAME} PROPERTIES
+        UNITY_BUILD ON
+        UNITY_BUILD_UNIQUE_ID "GEODE_UNITY_NS_ID"
+    )
+endif()

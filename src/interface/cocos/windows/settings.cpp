@@ -5,6 +5,7 @@
 #include "../../../core/replayEngine.hpp"
 #include "../overlay_button.hpp"
 #include "../hacks_layer.hpp"
+#include "../eleonora_popup.hpp"
 
 $execute {
     auto& gui = GDH::Gui::get();
@@ -101,6 +102,14 @@ $execute {
                 text = "<cg>No cheat hacks enabled</c>";
 
             GDH::MaterialLayer(FLAlertLayer::create("Cheat Hack Lists", text.c_str(), "OK"))->show();
+        });
+
+        tab->addSeparator();
+
+        tab->addConfigButton("In Memory of Eleonora", []() {
+            if (auto popup = EleonoraPopup::create()) {
+                popup->show();
+            }
         });
     });
 }

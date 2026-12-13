@@ -84,10 +84,8 @@ bool GDH::Layout::Manager::applyLockedWindowTransform(const std::string& name) {
 
     float t = 1.f - std::exp(-ImGui::GetIO().DeltaTime * 14.f);
     ImVec2 targetPos(target->x, target->y);
-    ImVec2 targetSize(target->w, target->h + 3.f);
 
     ImGui::SetNextWindowPos(ImLerp(window->Pos, targetPos, t), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImLerp(window->SizeFull, targetSize, t), ImGuiCond_Always);
     return true;
 }
 

@@ -51,16 +51,23 @@ namespace GDH {
         void stop();
         void handle_recording();
         void compile_command();
-        void resize_resolution(geode::Function<void()> action);
+        void use_record_view();
+        void use_window_view();
+        void release_view();
+        void fit_shader_layer();
+        void with_window_view(geode::Function<void()> action);
+        void draw_preview() { texture.draw_preview(); }
         void set_tick_rate(float tps) { tick_rate = tps > 0.f ? tps : 60.f; }
         
         bool isRecording() const { return is_recording.load(); }
+        uint64_t frames() const { return frame_index; }
 
     private:
         Recorder() = default;
 
         std::atomic<bool> is_recording = false;
-        bool needRevertOld = false;
+        bool record_view = false;
+        bool shader_fitted = false;
         bool capture_started = false;
         uint64_t tick_index = 0;
         uint64_t frame_index = 0;
@@ -77,15 +84,12 @@ namespace GDH {
         std::mutex lock;
         std::condition_variable cv;
 
-        cocos2d::CCSize oldDesignResolution;
-        cocos2d::CCSize newDesignResolution;
-        cocos2d::CCSize originalScreenScale;
-        cocos2d::CCSize newScreenScale;
+        cocos2d::CCSize window_frame;
 
         void capture_frame(float gain);
         float fade_gain(bool ending) const;
         void apply_gain(std::vector<uint8_t>& frame, float gain) const;
-        void setupResolution();
+        cocos2d::CCSize record_frame() const;
         
         #ifdef GEODE_IS_WINDOWS
         void startWindowsEncoder();
