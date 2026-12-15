@@ -15,8 +15,8 @@ static geode::Patch* patch = nullptr;
 static geode::Patch* deltaPatch = nullptr;
 
 $execute {
-    offset = GDH::Utils::PatternScan(geode::base::get(), 0x1600000, "0F 28 ? F3 0F 5D 83 ? ? ? ? F3 0F ? ? F2 0F 10");
-    deltaOffset = GDH::Utils::PatternScan(geode::base::get(), 0x1600000, "11 11 11 11 11 11 71 3F");
+    offset = GDH::Utils::PatternScan(geode::base::get(), 0xBE0000, "0F 28 ? F3 0F 5D 83 ? ? ? ? F3 0F ? ? F2 0F 10");
+    deltaOffset = GDH::Utils::PatternScan(geode::base::get(), 0xBE0000, "11 11 11 11 11 11 71 3F");
 }
 
 class $modify(TPSCCScheduler, cocos2d::CCScheduler) {

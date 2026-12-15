@@ -1,4 +1,4 @@
-# v5.1.0-beta.10 - 5th Anniversary Update
+# v5.1.0-beta.11 - 5th Anniversary Update
 - MacOS Support
 - Changed icon to Paw (Cat Memorial)
 - Improved Internal Recorder
