@@ -41,6 +41,7 @@ namespace GDH {
         void toggle();
 
         const std::string& getID() const { return m_ID; }
+        const std::string& getGameVariable() const { return m_gameVariable; }
         const std::string& getName() const { return m_name; }
         const std::string& getDesc() const { return m_desc; }
         bool isCheating();
@@ -71,7 +72,7 @@ namespace GDH {
         std::string m_desc;
         bool m_cheating = false;
 
-        std::string m_key = "";
+        std::string m_gameVariable = "";
 
         bool m_disabled = false;
 

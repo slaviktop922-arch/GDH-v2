@@ -190,12 +190,16 @@ class $modify(LateHacksInitMenuLayer, MenuLayer) {
             size_t totalHacks = 0;
             for (auto& window : windows) {                
                 for (auto& hack : window.getHacks()) {
-                    if (hack.getEnabled() && !hack.getEarlyInit()) {
-                        hack.callHandler(true);
+                    if (!hack.getGameVariable().empty()) {
+                        Config::get().set<bool>(hack.getID(), GameManager::get()->getGameVariable(hack.getGameVariable().c_str()));
                     }
 
-                    if (hack.getEnabled() && hack.isCheating()) {
-                        Gui::get().getActiveCheats().insert(hack.getName());
+                    if (hack.getEnabled()) {
+                        hack.callHandler(true);
+
+                        if (hack.isCheating()) {
+                            gui.getActiveCheats().insert(hack.getName());
+                        }
                     }
 
                     totalHacks++;

@@ -6,8 +6,9 @@
 using namespace GDH;
 
 void Hack::callHandler(bool state) {
-    if (m_handlerFunc)
-        m_handlerFunc(state);
+    if (!m_handlerFunc) return;
+
+    m_handlerFunc(state);
 
     geode::log::debug("{} - handler called", m_ID);
 }
@@ -26,14 +27,7 @@ bool Hack::getDisabled() const {
 }
 
 void Hack::setGameVariableID(const std::string& key) {
-    auto& config = Config::get();
-    this->m_key = key;
-
-    std::string id = this->m_ID;
-    geode::queueInMainThread([id = std::move(id), key = std::move(key), &config]() {     
-        bool enabled = GameManager::get()->getGameVariable(key.c_str());
-        config.set<bool>(id, enabled);
-    });
+    this->m_gameVariable = key;
 }
 
 void Hack::setEarlyInit(bool value) {
@@ -51,8 +45,8 @@ void Hack::setEnabled(bool state) {
     config.set(m_ID, state);
     enableHooks(state);
 
-    if (!m_key.empty()) 
-        GameManager::get()->setGameVariable(this->m_key.c_str(), state);
+    if (!m_gameVariable.empty()) 
+        GameManager::get()->setGameVariable(this->m_gameVariable.c_str(), state);
 
     callHandler(state);
     
@@ -79,11 +73,7 @@ void Hack::toggle() {
 }
 
 void Hack::setHandler(geode::Function<void(bool)> func) {
-    auto& config = Config::get();
     m_handlerFunc = std::move(func);
-
-    if (m_earlyInit && config.get(m_ID, false))
-        callHandler(true);
 } 
 
 void Hack::addHookPtr(geode::Hook* ptr) { 

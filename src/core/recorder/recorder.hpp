@@ -24,6 +24,7 @@ namespace GDH {
         bool lock_aspect_ratio = true;
         bool record_audio = true;
         bool no_rewind_on_restart = false;
+        bool hide_progress_bar = false;
         bool console = false;
         bool force_stop = false;
 

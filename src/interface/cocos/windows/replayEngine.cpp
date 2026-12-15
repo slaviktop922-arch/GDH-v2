@@ -115,27 +115,36 @@ protected:
         });
         
         recordToggle->toggle(recorder.enabled);
-        recordToggle->setPosition({45.f, 240.f});
+        recordToggle->setPosition({45.f, 250.f});
         menu->addChild(recordToggle);
         
         createLabel("Record", {recordToggle->getPositionX() - 10.f + recordToggle->getScaledContentWidth(), recordToggle->getPositionY()}, 0.7f);
 
         auto includeAudioToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
-            recorder.record_audio = !sender->isOn();
-        });
+                recorder.record_audio = !sender->isOn();
+            });
         
         includeAudioToggle->toggle(recorder.record_audio);
-        includeAudioToggle->setPosition({153.f, 240.f});
+        includeAudioToggle->setPosition({153.f, 250.f});
         menu->addChild(includeAudioToggle);
         
         createLabel("Audio", {includeAudioToggle->getPositionX() - 10.f + includeAudioToggle->getScaledContentWidth(), includeAudioToggle->getPositionY()}, 0.7f);
+
+        auto hideProgressToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+            [this, &recorder](CCMenuItemToggler* sender) {
+                GDH::Recorder::get().hide_progress_bar = !sender->isOn();
+            });
+        hideProgressToggle->toggle(recorder.ultrafast);
+        hideProgressToggle->setPosition({75.f, 225.f});
+        menu->addChild(hideProgressToggle);
+
+        createLabel("Hide Progress", {hideProgressToggle->getPositionX() - 10.f + hideProgressToggle->getScaledContentWidth(), hideProgressToggle->getPositionY()}, 0.7f);
 
         auto ultraFastToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
             recorder.ultrafast = !sender->isOn();
         });
-        
         ultraFastToggle->toggle(recorder.ultrafast);
         ultraFastToggle->setPosition({260.f, 250.f});
         menu->addChild(ultraFastToggle);
@@ -147,7 +156,7 @@ protected:
                 recorder.no_rewind_on_restart = !sender->isOn();
             });
         noRewindToggle->toggle(recorder.no_rewind_on_restart);
-        noRewindToggle->setPosition({260.f, 225.f});
+        noRewindToggle->setPosition({220.f, 225.f});
         menu->addChild(noRewindToggle);
         createLabel("No Rewind", {noRewindToggle->getPositionX() - 10.f + noRewindToggle->getScaledContentWidth(), noRewindToggle->getPositionY()}, 0.7f);
 

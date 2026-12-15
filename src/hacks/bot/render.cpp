@@ -41,7 +41,7 @@ class $modify(PlayLayer) {
         PlayLayer::setupHasCompleted();
         recorder.use_window_view();
 
-        if (recorder.isRecording()) {
+        if (recorder.isRecording() && recorder.hide_progress_bar) {
             if (m_percentageLabel) m_percentageLabel->setVisible(false);
             if (m_progressBar) m_progressBar->setVisible(false);
         }
@@ -96,6 +96,13 @@ class $modify(GJBaseGameLayer) {
         recorder.handle_recording();
 
         GJBaseGameLayer::update(dt);
+
+        if (recorder.isRecording() && recorder.hide_progress_bar) {
+            if (auto pl = PlayLayer::get()) {
+                if (pl->m_percentageLabel) pl->m_percentageLabel->setVisible(false);
+                if (pl->m_progressBar) pl->m_progressBar->setVisible(false);
+            }
+        }
     }
 
     void createBackground(int background) {

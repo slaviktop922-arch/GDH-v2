@@ -62,6 +62,7 @@ void savePreset(asp::fs::PathView path, const GDH::Recorder& recorder) {
     contents += fmt::format("audio_args={}\n", recorder.audio_args);
     contents += fmt::format("record_audio={}\n", recorder.record_audio ? 1 : 0);
     contents += fmt::format("no_rewind={}\n", recorder.no_rewind_on_restart ? 1 : 0);
+    contents += fmt::format("hide_progress_bar={}\n", recorder.hide_progress_bar ? 1 : 0);
     contents += fmt::format("after_end={}\n", recorder.after_end_duration);
     contents += fmt::format("fade_in={}\n", recorder.fade_in);
     contents += fmt::format("fade_out={}\n", recorder.fade_out);
@@ -97,6 +98,7 @@ void loadPreset(asp::fs::PathView path, GDH::Recorder& recorder) {
         else if (key == "audio_args") recorder.audio_args = val;
         else if (key == "record_audio") recorder.record_audio = (val == "1");
         else if (key == "no_rewind") recorder.no_rewind_on_restart = (val == "1");
+        else if (key == "hide_progress_bar") recorder.hide_progress_bar = (val == "1");
         else if (key == "after_end") recorder.after_end_duration = geode::utils::numFromString<float>(val).unwrapOr(recorder.after_end_duration);
         else if (key == "fade_in") recorder.fade_in = geode::utils::numFromString<float>(val).unwrapOr(recorder.fade_in);
         else if (key == "fade_out") recorder.fade_out = geode::utils::numFromString<float>(val).unwrapOr(recorder.fade_out);
@@ -184,6 +186,9 @@ void drawRecorderInterface() {
 
     ImGui::SameLine();
     ImGuiH::Checkbox("Level Complete Sound", &recorder.play_level_complete);
+
+    ImGui::SameLine();
+    ImGuiH::Checkbox("Hide Progress", &recorder.hide_progress_bar);
 
     ImGui::Text("Resolution:");
     ImGui::Separator();

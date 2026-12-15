@@ -39,9 +39,11 @@ void Recorder::start() {
     auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Achievements");
     if (!hack.getEnabled()) hack.enable();
 
-    if (auto pl = PlayLayer::get()) {
-        if (pl->m_percentageLabel) pl->m_percentageLabel->setVisible(false);
-        if (pl->m_progressBar) pl->m_progressBar->setVisible(false);
+    if (hide_progress_bar) {
+        if (auto pl = PlayLayer::get()) {
+            if (pl->m_percentageLabel) pl->m_percentageLabel->setVisible(false);
+            if (pl->m_progressBar) pl->m_progressBar->setVisible(false);
+        }
     }
 
     music_volume = std::clamp(music_volume, 0, 100);

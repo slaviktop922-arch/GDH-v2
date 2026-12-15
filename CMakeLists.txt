@@ -28,7 +28,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE libs libs/imgui)
 
 set(HAS_IMGUI ON)
 add_subdirectory(libs/imgui)
-CPMAddPackage("gh:prevter/gd-imgui-cocos#6383c75")
+add_subdirectory(libs/gd-imgui-cocos)
 
 # CPMAddPackage("gh:prevter/rock#main")
 

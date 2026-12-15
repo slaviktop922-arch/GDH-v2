@@ -37,9 +37,12 @@ $execute {
     });
 
     geode::queueInMainThread([&config]() {
-        if (config.get<bool>("core.free_window_resize", false) &&
-            config.get<bool>("core.free_window_resize::maximaze_window", true))
+        if (config.get<bool>("core.free_window_resize", false) && config.get<bool>("core.free_window_resize::maximaze_window", true)) {
+            auto& hack = GDH::Gui::get().getWindow("Core").findHackByName("Free Window Resize");
+            hack.callHandler(true);
+            
             ShowWindow(GDH::WindowUtils::FindMainHWND(), SW_MAXIMIZE);    
+        }
     });
 }
 #endif
