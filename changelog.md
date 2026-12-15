@@ -1,3 +1,18 @@
+# v5.1.0-beta.10 - 5th Anniversary Update
+- MacOS Support
+- Changed icon to Paw (Cat Memorial)
+- Improved Internal Recorder
+- Added Fade in/out for Internal Recorder
+- Added "Level Complete Sound" and "Hide Progress Bar" for Internal Recorder
+- Optimized Discord RPC
+- Fixed "Show Touches"
+- Labels Emoji Support (WIP)
+- Added "Run Info" for Labels
+- Fixed the issue where some hacks were reset due to early initialization of GameManager
+- Misc Bugfixes
+
+thanks everyone for the support during the 5 years of GDH development!
+
 # v5.1.0-beta.9
 - Fixed Level Edit hack (again)
 
