@@ -90,10 +90,8 @@ void ImGuiWidgetConfig::DrawCustomKeybindButton(const std::string& id, const std
 
     if (kb.isRecordingCustom(id))
         statusText = "...";
-    else if (currentBind.key == cocos2d::enumKeyCodes::KEY_None)
-        statusText = "None";
     else
-        statusText = fmt::format("{}", currentBind.toString());
+        statusText = GDH::Keybinds::bindToString(currentBind);
 
     std::string fullBtnText = fmt::format("{}: {}", displayName, statusText);
     std::string uniqueID = fmt::format("{}##keybind_custom_btn_{}", fullBtnText, id);
@@ -111,10 +109,8 @@ void ImGuiWidgetConfig::DrawKeybindButton(const std::string& windowName, GDH::Ha
 
     if (kb.isRecording(windowName, hack.getName()))
         statusText = "...";
-    else if (currentBind.key == cocos2d::enumKeyCodes::KEY_None)
-        statusText = "None";
     else
-        statusText = fmt::format("{}", currentBind.toString());
+        statusText = GDH::Keybinds::bindToString(currentBind);
 
     std::string fullBtnText = fmt::format("{}: {}", hack.getName(), statusText);
 

@@ -102,28 +102,11 @@ void HackSettingsPopup::addConfigIntInput(const std::string& labelText, const st
     auto& config = Config::get();
     prepareNewRow();
     
-    auto input = geode::TextInput::create(50.f, "Val", "GoogleSans.fnt"_spr);
-    if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
-    input->setScale(0.65f);
-    input->setString(std::to_string(config.get<int>(key, defaultValue)));
-    input->setFilter("0123456789-");
-    input->setMaxCharCount(6);
-    
-    input->setCallback([key, min, max, callback = std::move(callback)](const std::string& str) mutable {
-        auto value = geode::utils::numFromString<int>(str);
-        if (!value.isErr()) {
-            int val = std::clamp(value.unwrap(), min, max);
-            Config::get().set<int>(key, val);
-            
-            if (callback) {
-                callback(val);
-            }
-        }
+    auto drag = DragValue::create(52.f, config.get<int>(key, defaultValue), min, max, 1.f, true, [key, callback = std::move(callback)](float value) mutable {
+        Config::get().set<int>(key, static_cast<int>(value));
+        if (callback) callback(static_cast<int>(value));
     });
-    m_currentRow->addChild(input);
+    m_currentRow->addChild(drag);
     
     auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
     label->setScale(0.55f);
@@ -140,28 +123,11 @@ void HackSettingsPopup::addConfigFloatInput(const std::string& labelText, const 
     auto& config = Config::get();
     prepareNewRow();
     
-    auto input = geode::TextInput::create(50.f, "Val", "GoogleSans.fnt"_spr);
-    if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
-    input->setScale(0.65f);
-    input->setString(fmt::format("{:.2f}", config.get<float>(key, defaultValue)));
-    input->setFilter("0123456789-.");
-    input->setMaxCharCount(6);
-    
-    input->setCallback([key, min, max, callback = std::move(callback)](const std::string& str) mutable {
-        auto value = geode::utils::numFromString<float>(str);
-        if (!value.isErr()) {
-            float val = std::clamp(value.unwrap(), min, max);
-            Config::get().set<float>(key, val);
-            
-            if (callback) {
-                callback(val);
-            }
-        }
+    auto drag = DragValue::create(52.f, config.get<float>(key, defaultValue), min, max, 0.01f, false, [key, callback = std::move(callback)](float value) mutable {
+        Config::get().set<float>(key, value);
+        if (callback) callback(value);
     });
-    m_currentRow->addChild(input);
+    m_currentRow->addChild(drag);
 
     auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
     label->setScale(0.55f);

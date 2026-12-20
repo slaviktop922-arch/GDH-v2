@@ -1,6 +1,7 @@
 #pragma once
 #include <Geode/Geode.hpp>
 #include "../../core/hacks.hpp"
+#include "drag_value.hpp"
 
 class HackSettingsPopup : public geode::Popup {
 protected:

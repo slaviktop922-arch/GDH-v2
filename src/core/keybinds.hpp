@@ -45,10 +45,14 @@ namespace GDH {
         void clearCallback(const std::string& id);
 
         int convertToWinAPI(cocos2d::enumKeyCodes cocosKey);
-        
+        static std::string bindToString(geode::Keybind const& bind);
+
         bool m_isKeybindsMode = false;
     private:
         Keybinds() = default;
+
+        void handleBind(geode::Keybind bind, bool repeat);
+        cocos2d::enumKeyCodes m_pendingModifier = cocos2d::KEY_None;
 
         std::unordered_map<geode::Keybind, std::vector<std::pair<std::string, std::string>>> m_bindsMap;
         std::unordered_map<std::string, CustomBind> m_customBinds;

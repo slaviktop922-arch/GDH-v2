@@ -176,8 +176,8 @@ void HacksTab::addHackToggle(const std::string& labelText, const std::string& ke
 
     auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
     label->setAnchorPoint({0.f, 0.5f});
-    label->setScale(0.65f); 
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});
+    label->setLimitLabelWidth(columnWidth - label->getPositionX() - 30.f, 0.65f, 0.15f);
     node->addChild(label);
 
     if (!m_currentRow || m_currentRow->getChildrenCount() >= 2) prepareNewRow();
@@ -216,8 +216,8 @@ void HacksTab::addConfigToggle(
 
     auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
     label->setAnchorPoint({0.f, 0.5f});
-    label->setScale(0.65f); 
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});
+    label->setLimitLabelWidth(columnWidth - label->getPositionX() - 30.f, 0.65f, 0.15f);
     node->addChild(label);
 
     if (!m_currentRow || m_currentRow->getChildrenCount() >= 2) prepareNewRow();
@@ -225,72 +225,19 @@ void HacksTab::addConfigToggle(
     updateRowAlignment(m_currentRow);
 }
 
-void HacksTab::addConfigIntInput(const std::string& labelText, const std::string& key, int defaultValue, int min, int max, geode::Function<void(int)> callback) {
+DragValue* HacksTab::addConfigIntInput(const std::string& labelText, const std::string& key, int defaultValue, int min, int max, geode::Function<void(int)> callback) {
     auto& config = Config::get();
     float columnWidth = 175.f;
-    
-    auto node = CCMenu::create();
-    node->setContentSize({columnWidth, 30.f});
-    
-    auto input = geode::TextInput::create(60.f, "Val", "GoogleSans.fnt"_spr);
-    if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
-    input->setScale(0.7f);
-    input->setPosition({30.f, 15.f});
-    input->setString(std::to_string(config.get<int>(key, defaultValue)));
-    input->setFilter("0123456789-");
-    input->setMaxCharCount(8);
-    
-    input->setCallback([key, callback = std::move(callback), min, max](const std::string& str) mutable {
-        auto value = geode::utils::numFromString<int>(str);
-        if (!value.isErr()) {
-            int val = std::clamp(value.unwrap(), min, max);
-            Config::get().set<int>(key, val);
-            if (callback) callback(val);
-        }
-    });
-    node->addChild(input);
-    
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
-    label->setAnchorPoint({0.f, 0.5f});
-    label->setScale(0.55f);
-    label->setPosition({60.f, 15.f});
-    node->addChild(label);
-    
-    if (!m_currentRow || m_currentRow->getChildrenCount() >= 2) prepareNewRow();
-    m_currentRow->addChild(node);
-    updateRowAlignment(m_currentRow);
-}
 
-void HacksTab::addConfigFloatInput(const std::string& labelText, const std::string& key, float defaultValue, float min, float max, geode::Function<void(float)> callback) {
-    auto& config = Config::get();
-    float columnWidth = 175.f;
-    
     auto node = CCMenu::create();
     node->setContentSize({columnWidth, 30.f});
-    
-    auto input = geode::TextInput::create(60.f, "Val", "GoogleSans.fnt"_spr);
-    if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
-    input->setScale(0.7f);
-    input->setPosition({30.f, 15.f});
-    input->setString(fmt::format("{:.2f}", config.get<float>(key, defaultValue)));
-    input->setFilter("0123456789-.");
-    input->setMaxCharCount(8);
-    
-    input->setCallback([key, callback = std::move(callback), min, max](const std::string& str) mutable {
-        auto value = geode::utils::numFromString<float>(str);
-        if (!value.isErr()) {
-            float val = std::clamp(value.unwrap(), min, max);
-            Config::get().set<float>(key, val);
-            if (callback) callback(val);
-        }
+
+    auto drag = DragValue::create(52.f, config.get<int>(key, defaultValue), min, max, 1.f, true, [key, callback = std::move(callback)](float value) mutable {
+        Config::get().set<int>(key, static_cast<int>(value));
+        if (callback) callback(static_cast<int>(value));
     });
-    node->addChild(input);
+    drag->setPosition({30.f, 15.f});
+    node->addChild(drag);
 
     auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
     label->setAnchorPoint({0.f, 0.5f});
@@ -301,19 +248,48 @@ void HacksTab::addConfigFloatInput(const std::string& labelText, const std::stri
     if (!m_currentRow || m_currentRow->getChildrenCount() >= 2) prepareNewRow();
     m_currentRow->addChild(node);
     updateRowAlignment(m_currentRow);
+    return drag;
+}
+
+DragValue* HacksTab::addConfigFloatInput(const std::string& labelText, const std::string& key, float defaultValue, float min, float max, geode::Function<void(float)> callback) {
+    auto& config = Config::get();
+    float columnWidth = 175.f;
+
+    auto node = CCMenu::create();
+    node->setContentSize({columnWidth, 30.f});
+
+    auto drag = DragValue::create(52.f, config.get<float>(key, defaultValue), min, max, 0.01f, false, [key, callback = std::move(callback)](float value) mutable {
+        Config::get().set<float>(key, value);
+        if (callback) callback(value);
+    });
+    drag->setPosition({30.f, 15.f});
+    node->addChild(drag);
+
+    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    label->setAnchorPoint({0.f, 0.5f});
+    label->setScale(0.55f);
+    label->setPosition({60.f, 15.f});
+    node->addChild(label);
+
+    if (!m_currentRow || m_currentRow->getChildrenCount() >= 2) prepareNewRow();
+    m_currentRow->addChild(node);
+    updateRowAlignment(m_currentRow);
+    return drag;
 }
 
 void HacksTab::addText(const std::string& text, float scale) {
     auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
     label->setScale(scale);
-    
-    prepareNewRow(); 
+
+    prepareNewRow();
     m_currentRow->addChild(label);
-    
+
     if (auto layout = static_cast<geode::RowLayout*>(m_currentRow->getLayout())) {
         layout->setAxisAlignment(geode::AxisAlignment::Center);
         m_currentRow->updateLayout();
     }
+
+    m_currentRow = nullptr;
 }
 
 void HacksTab::addConfigButton(const std::string& labelText, geode::Function<void()> callback, const std::string& secondLabelText, geode::Function<void()> secondCallback) {

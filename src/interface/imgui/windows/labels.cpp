@@ -90,36 +90,6 @@ static bool emojiButton(char const* tag) {
     return clicked;
 }
 
-const std::vector<std::pair<const char*, const char*>> g_labelTemplates = {
-    {"Attempts", "Attempt {attempt}"},
-    {"Best Run", "Best Run: {best_run:5}"},
-    {"Best Time", "Best Time: {best_time}"},
-    {"CPS Counter", "{cps}/{cps_high}/{clicks}"},
-    {"CPS Counter (P1)", "{p1::cps}/{p1::cps_high}/{p1::clicks}"},
-    {"CPS Counter (P2)", "{p2::cps}/{p2::cps_high}/{p2::clicks}"},
-    {"Custom text", "Edit me!"},
-    {"Date", "{date}"},
-    {"Death Counter", "{deaths} Deaths"},
-    {"Dual Mode", "Dual: {is_dual_mode}"},
-    {"FPS", "{fps} FPS"},
-    {"Frame", "{frame} Frame"},
-    {"Level Info", "{level_name} by {level_creator}"},
-    {"Level ID", "{level_id}"},
-    {"Level progress", "{progress:2}"},
-    {"Noclip Accuracy (%)", "{noclip_accuracy}%"},
-    {"Normal Percent", "{normal_percent}%"},
-    {"Player 1 Information", "{p1::x}{\\n}{p1::y}{\\n}{p1::y_vel}{\\n}P1Flip: {p1::is_upside_down}"},
-    {"Player 2 Information", "{p2::x}{\\n}{p2::y}{\\n}{p2::y_vel}{\\n}P2Flip: {p2::is_upside_down}"},
-    {"Practice Percent", "{practice_percent}%"},
-    {"Rainbow Text", "Rainbow Text!!"},
-    {"Replay Engine State", "{re_state}"},
-    {"Run Info", "{run_info}"},
-    {"Session time", "{session_time}"},
-    {"Testmode", "{testmode}"},
-    {"Time (12h)", "{time_12}"},
-    {"Time (24h)", "{time_24}"}
-};
-
 void drawLabelCornerControls(GDH::Labels::Corner corner) {  
     if (g_updateSize) {
         g_updateSize = false;
@@ -231,45 +201,56 @@ $execute {
             
             ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
 
-            for (const auto &[name, value] : g_labelTemplates) {
-                if (ImGuiH::Button(name, {layout.multipleScale(290.f), 0})) {
-                    std::string_view nameView(name);
-                    bool isRainbowButton = (nameView == "Rainbow Text");
-                    bool isCPSButton = nameView.contains("CPS Counter");
-                    bool isNoclip = (nameView == "Death Counter" || nameView == "Noclip Accuracy (%)");
+            auto addTemplate = [&](GDH::Labels::LabelTemplate const& tpl) {
+                std::string_view name(tpl.name);
+                if (name == "Spacing") {
+                    manager.labels[g_popupCorner].push_back(GDH::Labels::Label(g_newLabelSize));
+                } else if (name == "Cheat Indicator") {
+                    manager.labels[g_popupCorner].push_back(GDH::Labels::Label(1.f, GDH::Labels::LabelType::CheatIndicator));
+
+                    auto& hack = gui.getWindow("Level").findHackByName("Cheat Indicator");
+                    if (!hack.getEnabled()) hack.enable();
+                } else {
+                    bool isRainbowButton = name == "Rainbow Text";
+                    bool isCPSButton = name.contains("CPS Counter");
+                    bool isNoclip = (name == "Death Counter" || name == "Noclip Accuracy (%)");
 
                     if (isRainbowButton) g_newLabelColor[3] = 0.85f;
-                    
+
                     manager.labels[g_popupCorner].push_back(
-                        GDH::Labels::Label(value, g_newLabelColor, g_newLabelSize, isRainbowButton, isCPSButton, isNoclip)
+                        GDH::Labels::Label(tpl.value, g_newLabelColor, g_newLabelSize, isRainbowButton, isCPSButton, isNoclip)
                     );
 
                     if (isRainbowButton) g_newLabelColor[3] = 0.30f;
-
-                    g_updateSize = true;
-                    ImGui::CloseCurrentPopup();
                 }
-            }
-
-            if (ImGuiH::Button("Cheat Indicator", {layout.multipleScale(290.f), 0.f})) {
-                manager.labels[g_popupCorner].push_back(GDH::Labels::Label(1.f, GDH::Labels::LabelType::CheatIndicator));
-
-                auto& hack = gui.getWindow("Level").findHackByName("Cheat Indicator");
-                if (!hack.getEnabled()) hack.enable();
 
                 g_updateSize = true;
                 ImGui::CloseCurrentPopup();
-            }
+            };
 
-            if (ImGuiH::Button("Spacing", {layout.multipleScale(290.f), 0.f})) {
-                manager.labels[g_popupCorner].push_back(GDH::Labels::Label(g_newLabelSize));
-                g_updateSize = true;
-                ImGui::CloseCurrentPopup();
+            auto const& mainTemplates = GDH::Labels::getMainTemplates();
+            auto const& variableTemplates = GDH::Labels::getVariableTemplates();
+            float buttonWidth = layout.multipleScale(270.f);
+
+            if (ImGui::BeginTable("##LabelTemplates", 2, ImGuiTableFlags_SizingFixedSame)) {
+                size_t rows = std::max(mainTemplates.size(), variableTemplates.size());
+                for (size_t i = 0; i < rows; i++) {
+                    ImGui::TableNextColumn();
+                    if (i < mainTemplates.size() && ImGuiH::Button(mainTemplates[i].name, {buttonWidth, 0.f})) {
+                        addTemplate(mainTemplates[i]);
+                    }
+
+                    ImGui::TableNextColumn();
+                    if (i < variableTemplates.size() && ImGuiH::Button(variableTemplates[i].name, {buttonWidth, 0.f})) {
+                        addTemplate(variableTemplates[i]);
+                    }
+                }
+                ImGui::EndTable();
             }
 
             ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
 
-            if (ImGuiH::Button("Close", {layout.multipleScale(290.f), 0.f})) {
+            if (ImGuiH::Button("Close", {ImGui::GetContentRegionAvail().x, 0.f})) {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
@@ -344,6 +325,13 @@ $execute {
                 ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
                 
                 ImGuiH::DragFloat("Size", &currentLabel.size, 0.1f, 0.1f, 4.0f);
+
+                if (ImGui::BeginCombo("Font", currentLabel.font.c_str(), ImGuiComboFlags_HeightLarge)) {
+                    for (auto& font : GDH::Labels::fonts) {
+                        if (ImGui::Selectable(font.c_str(), currentLabel.font == font)) currentLabel.font = font;
+                    }
+                    ImGui::EndCombo();
+                }
             } else if (currentLabel.type == GDH::Labels::LabelType::CheatIndicator) {
                 ImGuiH::DragFloat("Size", &currentLabel.size, 0.1f, 0.1f, 4.0f);
                 ImGuiH::DragFloat("Opacity", &currentLabel.color[3], 0.01f, 0.f, 1.f);

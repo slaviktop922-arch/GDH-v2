@@ -1,89 +1,47 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
 #include "../../../core/gui.hpp"
+#include "../../../core/variables.hpp"
 
 using namespace geode::prelude;
 
 static int s_typeIndex = 0;
-static int s_creatorIndex = 0;
-static int s_playerIndex = 0;
-static std::string s_inputValue = "";
-
-static const std::vector<std::string> s_typeItems = {
-    "Creator", "Player"
-};
-
-static const std::vector<std::string> s_creatorItems = {
-    "Object ID"
-};
-
-static const std::vector<std::string> s_playerItems = {
-    "Attempts", "Jumps", "Normal %", "Position X", "Position Y", 
-    "Practice %", "Song ID", "Speed", "Level ID"
-};
+static int s_itemIndex[3] = {};
+static float s_actionValue = 0.f;
 
 void refreshVariablesTab(HacksTab* tab);
 
-template <typename T>
-static void processInt(T&& target, bool isSet, geode::TextInput* input) {
-    if (isSet) {
-        if (auto res = geode::utils::numFromString<int>(input->getString())) {
-            target = res.unwrap();
-        }
-    } else {
-        s_inputValue = std::to_string(static_cast<int>(target));
-        input->setString(s_inputValue);
-    }
-}
+static CCMenu* createSelectorRow(const std::string& text, geode::Function<void()> onLeft, geode::Function<void()> onRight) {
+    auto row = CCMenu::create();
+    row->setContentSize({340.f, 32.f});
+    row->setLayout(RowLayout::create()->setAxisAlignment(AxisAlignment::Center)->setCrossAxisAlignment(AxisAlignment::Center)->setGap(8.f));
 
-static void processFloat(float& target, bool isSet, geode::TextInput* input) {
-    if (isSet) {
-        if (auto res = geode::utils::numFromString<float>(input->getString())) {
-            target = res.unwrap();
-        }
-    } else {
-        s_inputValue = fmt::format("{:.2f}", target);
-        input->setString(s_inputValue);
-    }
-}
+    auto leftArrow = CCSprite::create("GDH_arrow.png"_spr);
+    leftArrow->setScale(0.6f);
+    row->addChild(CCMenuItemExt::createSpriteExtra(leftArrow, [onLeft = std::move(onLeft)](auto) mutable { onLeft(); }));
 
-static void executeGetSet(bool isSet, geode::TextInput* input) {
-    if (s_typeIndex == 0) {
-        if (auto editor = EditorUI::get()) {
-            switch (s_creatorIndex) {
-                case 0: processInt(editor->m_selectedObjectIndex, isSet, input); break;
-            }
-        } else {
-            GDH::MaterialLayer(FLAlertLayer::create("Error", "EditorUI is not available", "OK"))->show();
-        }
-    } else {
-        if (auto pl = PlayLayer::get()) {
-            if (!pl->m_level || !pl->m_player1) {
-                GDH::MaterialLayer(FLAlertLayer::create("Error", "Player/Level object is null", "OK"))->show();
-                return;
-            }
-            auto& level = *pl->m_level;
-            auto& player = *pl->m_player1;
+    auto labelContainer = CCNode::create();
+    labelContainer->setContentSize({140.f, 20.f});
 
-            switch (s_playerIndex) {
-                case 0: processInt(level.m_attempts, isSet, input); break;
-                case 1: processInt(level.m_jumps, isSet, input); break;
-                case 2: processInt(level.m_normalPercent, isSet, input); break;
-                case 3: processFloat(player.m_position.x, isSet, input); break;
-                case 4: processFloat(player.m_position.y, isSet, input); break;
-                case 5: processInt(level.m_practicePercent, isSet, input); break;
-                case 6: processInt(level.m_songID, isSet, input); break;
-                case 7: processFloat(player.m_playerSpeed, isSet, input); break;
-                case 8: processInt(level.m_levelID, isSet, input); break;
-            }
-        } else {
-            GDH::MaterialLayer(FLAlertLayer::create("Error", "PlayLayer is not available", "OK"))->show();
-        }
-    }
+    auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+    label->setScale(0.6f);
+    label->setAlignment(geode::Label::Alignment::Center);
+    label->setPosition({70.f, 10.f});
+    labelContainer->addChild(label);
+    row->addChild(labelContainer);
+
+    auto rightArrow = CCSprite::create("GDH_arrow.png"_spr);
+    rightArrow->setScale(0.6f);
+    rightArrow->setFlipX(true);
+    row->addChild(CCMenuItemExt::createSpriteExtra(rightArrow, [onRight = std::move(onRight)](auto) mutable { onRight(); }));
+
+    row->updateLayout();
+    return row;
 }
 
 void refreshVariablesTab(HacksTab* tab) {
     if (!tab || !tab->m_scrollLayer || !tab->m_scrollLayer->m_contentLayer) return;
+    using Type = GDH::Variables::Type;
 
     auto content = tab->m_scrollLayer->m_contentLayer;
     content->removeAllChildren();
@@ -96,117 +54,148 @@ void refreshVariablesTab(HacksTab* tab) {
             ->setGap(6.f)
     );
 
-    auto typeSelectorRow = CCMenu::create();
-    typeSelectorRow->setContentSize({340.f, 32.f});
-    typeSelectorRow->setLayout(RowLayout::create()->setAxisAlignment(AxisAlignment::Center)->setCrossAxisAlignment(AxisAlignment::Center)->setGap(8.f));
+    auto& locked = GDH::Variables::locked;
+    const auto& types = GDH::Variables::categories;
+    const auto& items = GDH::Variables::getItems(s_typeIndex);
+    const int type = s_typeIndex;
+    const int index = s_itemIndex[type];
+    const auto& item = items[index];
+    const int typeCount = static_cast<int>(types.size());
+    const int itemCount = static_cast<int>(items.size());
 
-    auto typeLeftArrow = CCSprite::create("GDH_arrow.png"_spr);
-    typeLeftArrow->setScale(0.6f);
-    auto typeLeftBtn = CCMenuItemExt::createSpriteExtra(typeLeftArrow, [tab](auto) {
-        if (s_typeIndex > 0) s_typeIndex--;
-        else s_typeIndex = static_cast<int>(s_typeItems.size()) - 1;
-        refreshVariablesTab(tab);
-    });
-    typeSelectorRow->addChild(typeLeftBtn);
+    auto addToggleRow = [tab, content](const std::string& text, bool on, geode::Function<void(bool)> callback) {
+        auto row = CCMenu::create();
+        row->setContentSize({340.f, 30.f});
 
-    auto typeLabelContainer = CCNode::create();
-    typeLabelContainer->setContentSize({140.f, 20.f});
+        auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
+            callback(!sender->isOn());
+        });
+        toggle->setPosition({135.f, 15.f});
+        toggle->toggle(on);
+        row->addChild(toggle);
+        row->addChild(tab->AddTextToToggle(text.c_str(), toggle));
 
-    auto typeLabel = geode::Label::create(s_typeItems[s_typeIndex], "GoogleSans.fnt"_spr);
-    typeLabel->setScale(0.6f);
-    typeLabel->setAlignment(geode::Label::Alignment::Center);
-    typeLabel->setPosition({70.f, 10.f});
-    typeLabelContainer->addChild(typeLabel);
-    typeSelectorRow->addChild(typeLabelContainer);
+        content->addChild(row);
+    };
 
-    auto typeRightArrow = CCSprite::create("GDH_arrow.png"_spr);
-    typeRightArrow->setScale(0.6f);
-    typeRightArrow->setFlipX(true);
-    auto typeRightBtn = CCMenuItemExt::createSpriteExtra(typeRightArrow, [tab](auto) {
-        if (s_typeIndex < static_cast<int>(s_typeItems.size()) - 1) s_typeIndex++;
-        else s_typeIndex = 0;
-        refreshVariablesTab(tab);
-    });
-    typeSelectorRow->addChild(typeRightBtn);
+    auto addDrag = [content](float value, bool isInt, geode::Function<void(float)> callback) {
+        auto row = CCMenu::create();
+        row->setContentSize({340.f, 30.f});
 
-    typeSelectorRow->updateLayout();
-    content->addChild(typeSelectorRow);
+        auto drag = DragValue::create(160.f, value, -1000000.f, 1000000.f, isInt ? 1.f : 0.01f, isInt, std::move(callback));
+        drag->setPosition({170.f, 15.f});
+        row->addChild(drag);
 
-    const auto& currentItems = (s_typeIndex == 0) ? s_creatorItems : s_playerItems;
-    int& currentIndex = (s_typeIndex == 0) ? s_creatorIndex : s_playerIndex;
+        content->addChild(row);
+    };
 
-    auto varSelectorRow = CCMenu::create();
-    varSelectorRow->setContentSize({340.f, 32.f});
-    varSelectorRow->setLayout(RowLayout::create()->setAxisAlignment(AxisAlignment::Center)->setCrossAxisAlignment(AxisAlignment::Center)->setGap(8.f));
+    auto buttonsMenu = CCMenu::create();
+    buttonsMenu->setContentSize({340.f, 25.f});
 
-    auto varLeftArrow = CCSprite::create("GDH_arrow.png"_spr);
-    varLeftArrow->setScale(0.6f);
-    auto varLeftBtn = CCMenuItemExt::createSpriteExtra(varLeftArrow, [tab, &currentItems, &currentIndex](auto) {
-        if (currentIndex > 0) currentIndex--;
-        else currentIndex = static_cast<int>(currentItems.size()) - 1;
-        refreshVariablesTab(tab);
-    });
-    varSelectorRow->addChild(varLeftBtn);
+    auto addButton = [buttonsMenu](const char* text, float x, geode::Function<void()> callback) {
+        auto sprite = ButtonSprite::create(text, 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.55f);
+        auto button = CCMenuItemExt::createSpriteExtra(sprite, [callback = std::move(callback)](auto) mutable { callback(); });
+        button->setPosition({x, 12.5f});
+        buttonsMenu->addChild(button);
+    };
 
-    auto varLabelContainer = CCNode::create();
-    varLabelContainer->setContentSize({140.f, 20.f});
+    content->addChild(createSelectorRow(types[type],
+        [tab, typeCount] {
+            s_typeIndex = (s_typeIndex + typeCount - 1) % typeCount;
+            refreshVariablesTab(tab);
+        },
+        [tab, typeCount] {
+            s_typeIndex = (s_typeIndex + 1) % typeCount;
+            refreshVariablesTab(tab);
+        }
+    ));
 
-    auto varLabel = geode::Label::create(currentItems[currentIndex], "GoogleSans.fnt"_spr);
-    varLabel->setScale(0.6f);
-    varLabel->setAlignment(geode::Label::Alignment::Center);
-    varLabel->setPosition({70.f, 10.f});
-    varLabelContainer->addChild(varLabel);
-    varSelectorRow->addChild(varLabelContainer);
+    std::string itemName = item.name;
+    if (locked.contains({type, index})) itemName += " (locked)";
 
-    auto varRightArrow = CCSprite::create("GDH_arrow.png"_spr);
-    varRightArrow->setScale(0.6f);
-    varRightArrow->setFlipX(true);
-    auto varRightBtn = CCMenuItemExt::createSpriteExtra(varRightArrow, [tab, &currentItems, &currentIndex](auto) {
-        if (currentIndex < static_cast<int>(currentItems.size()) - 1) currentIndex++;
-        else currentIndex = 0;
-        refreshVariablesTab(tab);
-    });
-    varSelectorRow->addChild(varRightBtn);
+    content->addChild(createSelectorRow(itemName,
+        [tab, type, itemCount] {
+            s_itemIndex[type] = (s_itemIndex[type] + itemCount - 1) % itemCount;
+            refreshVariablesTab(tab);
+        },
+        [tab, type, itemCount] {
+            s_itemIndex[type] = (s_itemIndex[type] + 1) % itemCount;
+            refreshVariablesTab(tab);
+        }
+    ));
 
-    varSelectorRow->updateLayout();
-    content->addChild(varSelectorRow);
+    auto statusLabel = geode::Label::create(GDH::Variables::getStatus(type), "GoogleSans.fnt"_spr);
+    statusLabel->setScale(0.45f);
+    statusLabel->setColor({170, 170, 220});
+    content->addChild(statusLabel);
+
+    if (type == 0) {
+        addToggleRow("Player 2", GDH::Variables::player2, [tab](bool on) {
+            GDH::Variables::player2 = on;
+            refreshVariablesTab(tab);
+        });
+    }
 
     tab->addSeparator();
 
-    auto inputRow = CCMenu::create();
-    inputRow->setContentSize({340.f, 30.f});
+    double value = 0;
+    bool available = GDH::Variables::get(type, index, value);
 
-    auto valueInput = geode::TextInput::create(200.f, "Value", "GoogleSans.fnt"_spr);
-    if (auto* bg = valueInput->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
+    auto apply = [tab, type, index](double newValue) {
+        GDH::Variables::set(type, index, newValue);
+        if (GDH::Variables::locked.contains({type, index})) GDH::Variables::locked[{type, index}] = newValue;
+        refreshVariablesTab(tab);
+    };
+
+    if (available) {
+        switch (item.type) {
+            case Type::Float:
+            case Type::Int:
+                addDrag(value, item.type == Type::Int, [apply](float newValue) { apply(newValue); });
+                addButton("Refresh", 170.f, [tab] { refreshVariablesTab(tab); });
+                content->addChild(buttonsMenu);
+                break;
+            case Type::Bool:
+                addToggleRow(item.name, value != 0, [apply](bool on) { apply(on); });
+                break;
+            case Type::Combo: {
+                int count = static_cast<int>(item.choices.size());
+                int current = std::clamp(static_cast<int>(value), 0, count - 1);
+                content->addChild(createSelectorRow(item.choices[current],
+                    [apply, current, count] { apply((current + count - 1) % count); },
+                    [apply, current, count] { apply((current + 1) % count); }
+                ));
+                break;
+            }
+            case Type::ReadOnly: {
+                auto text = value == std::floor(value) ? std::to_string(static_cast<long long>(value)) : fmt::format("{:.3f}", value);
+                auto valueLabel = geode::Label::create(text, "GoogleSans.fnt"_spr);
+                valueLabel->setScale(0.6f);
+                content->addChild(valueLabel);
+
+                addButton("Refresh", 170.f, [tab] { refreshVariablesTab(tab); });
+                content->addChild(buttonsMenu);
+                break;
+            }
+            case Type::Action:
+                addDrag(s_actionValue, false, [](float newValue) { s_actionValue = newValue; });
+                addButton("Apply", 170.f, [apply] { apply(s_actionValue); });
+                content->addChild(buttonsMenu);
+                break;
+        }
     }
-    valueInput->setPosition({170.f, 15.f});
-    valueInput->setString(s_inputValue);
-    valueInput->setCallback([](const std::string& text) {
-        s_inputValue = text;
-    });
-    inputRow->addChild(valueInput);
-    content->addChild(inputRow);
 
-    auto actionMenu = CCMenu::create();
-    actionMenu->setContentSize({340.f, 25.f});
-
-    auto getBtnSpr = ButtonSprite::create("Get", 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.55f);
-    auto getBtn = CCMenuItemExt::createSpriteExtra(getBtnSpr, [valueInput](auto) {
-        executeGetSet(false, valueInput);
-    });
-    getBtn->setPosition({120.f, 12.5f});
-    actionMenu->addChild(getBtn);
-
-    auto setBtnSpr = ButtonSprite::create("Set", 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.55f);
-    auto setBtn = CCMenuItemExt::createSpriteExtra(setBtnSpr, [valueInput](auto) {
-        executeGetSet(true, valueInput);
-    });
-    setBtn->setPosition({220.f, 12.5f});
-    actionMenu->addChild(setBtn);
-
-    content->addChild(actionMenu);
+    if (type != 2 && item.type != Type::ReadOnly && item.type != Type::Action) {
+        bool isLocked = locked.contains({type, index});
+        // still shown when unavailable so a locked value can be released
+        if (available || isLocked) {
+            addToggleRow("Lock", isLocked, [tab, type, index, value](bool on) {
+                if (on) GDH::Variables::locked[{type, index}] = value;
+                else GDH::Variables::locked.erase({type, index});
+                refreshVariablesTab(tab);
+            });
+        }
+    }
 
     content->updateLayout();
     tab->m_scrollLayer->updateLayout();

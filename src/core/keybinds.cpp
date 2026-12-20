@@ -5,81 +5,132 @@
 using namespace geode::prelude;
 using namespace GDH;
 
+static bool isModifierKey(cocos2d::enumKeyCodes key) {
+    switch (key) {
+        case cocos2d::KEY_Shift: case cocos2d::KEY_LeftShift: case cocos2d::KEY_RightShift:
+        case cocos2d::KEY_Control: case cocos2d::KEY_LeftControl: case cocos2d::KEY_RightControl:
+        case cocos2d::KEY_Alt: case cocos2d::KEY_LeftMenu: case cocos2d::KEY_RightMenu:
+        case cocos2d::KEY_LeftWindowsKey: case cocos2d::KEY_RightWindowsKey:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static cocos2d::enumKeyCodes mouseToKey(geode::MouseInputData::Button button) {
+    switch (button) {
+        case geode::MouseInputData::Button::Middle: return cocos2d::MOUSE_6;
+        case geode::MouseInputData::Button::Right: return cocos2d::MOUSE_7;
+        case geode::MouseInputData::Button::Button4: return cocos2d::MOUSE_4;
+        case geode::MouseInputData::Button::Button5: return cocos2d::MOUSE_5;
+        default: return cocos2d::KEY_None;
+    }
+}
+
+std::string Keybinds::bindToString(geode::Keybind const& bind) {
+    if (bind.key == cocos2d::KEY_None) return "None";
+
+    std::string name;
+    if (bind.modifiers & geode::KeyboardModifier::Control) name += "Ctrl + ";
+    if (bind.modifiers & geode::KeyboardModifier::Shift) name += "Shift + ";
+    if (bind.modifiers & geode::KeyboardModifier::Alt) name += "Alt + ";
+    if (bind.modifiers & geode::KeyboardModifier::Super) name += "Win + ";
+
+    switch (bind.key) {
+        case cocos2d::MOUSE_6: return name + "Middle Mouse";
+        case cocos2d::MOUSE_7: return name + "Right Mouse";
+        default: return name + geode::Keybind(bind.key, geode::KeyboardModifier::None).toString();
+    }
+}
+
+void Keybinds::handleBind(geode::Keybind bind, bool repeat) {
+    if (!m_recordingWindow.empty() || !m_recordingCustomId.empty()) {
+        if (repeat) return;
+        if (bind.key == cocos2d::KEY_Escape) bind = geode::Keybind();
+
+        if (!m_recordingCustomId.empty()) {
+            changeBind(m_recordingCustomId, bind);
+        } else {
+            Gui::get().getWindow(m_recordingWindow).findHackByName(m_recordingHack).setKeybind(bind);
+        }
+
+        stopRecording();
+        save();
+        rebuildCache();
+        return;
+    }
+
+    bool isBlockedScene = false;
+    if (auto scene = cocos2d::CCScene::get()) {
+        if (scene->getChildByType<EditLevelLayer>(0) || scene->getChildByType<LevelSearchLayer>(0) ||
+            (Config::get().get("keybinds::disable_editor", true) && scene->getChildByType<LevelEditorLayer>(0))) {
+            isBlockedScene = true;
+        }
+    }
+
+    for (auto& [id, customBind] : m_customBinds) {
+        if (isBlockedScene && !customBind.ignoreScenes) continue;
+        if (customBind.bind == bind && customBind.callback) customBind.callback(repeat);
+    }
+
+    if (!isBlockedScene && !repeat && m_bindsMap.contains(bind)) {
+        for (const auto& [windowName, hackName] : m_bindsMap[bind]) {
+            Gui::get().getWindow(windowName).findHackByName(hackName).toggle();
+        }
+    }
+}
+
 void Keybinds::init() {
     load();
     rebuildCache();
 
     auto listener = geode::KeyboardInputEvent().listen([this](geode::KeyboardInputData& event) {
-        if (event.action == geode::KeyboardInputData::Action::Press || 
-            event.action == geode::KeyboardInputData::Action::Repeat) {
-            
-            if (event.action == geode::KeyboardInputData::Action::Press) {
-                m_pressedKeys.insert(event.key);
-            }
-            
-            if (!m_recordingWindow.empty() || !m_recordingCustomId.empty()) {
-                if (event.action == geode::KeyboardInputData::Action::Repeat) return ListenerResult::Stop;
+        bool recording = !m_recordingWindow.empty() || !m_recordingCustomId.empty();
 
-                if (event.key == cocos2d::KEY_LeftControl || event.key == cocos2d::KEY_RightControl || 
-                    event.key == cocos2d::KEY_LeftShift || event.key == cocos2d::KEY_RightShift || 
-                    event.key == cocos2d::KEY_Alt) {
-                    return ListenerResult::Stop;
-                }
+        if (event.action == geode::KeyboardInputData::Action::Release) {
+            m_pressedKeys.erase(event.key);
 
-                auto bind = (event.key == cocos2d::KEY_Escape) ? geode::Keybind() : geode::Keybind(event.key, event.modifiers);
-
-                if (!m_recordingCustomId.empty()) {
-                    changeBind(m_recordingCustomId, bind);
-                } else {
-                    Gui::get().getWindow(m_recordingWindow).findHackByName(m_recordingHack).setKeybind(bind);
-                }
-
-                stopRecording();
-                save();
-                rebuildCache(); 
+            if (recording && isModifierKey(event.key) && m_pendingModifier == event.key) {
+                m_pendingModifier = cocos2d::KEY_None;
+                handleBind(geode::Keybind(event.key, geode::KeyboardModifier::None), false);
                 return ListenerResult::Stop;
             }
+            return ListenerResult::Propagate;
+        }
 
-            bool isBlockedScene = false;
-            if (auto scene = cocos2d::CCScene::get()) {
-                if (scene->getChildByType<EditLevelLayer>(0) || scene->getChildByType<LevelSearchLayer>(0) ||
-                    (Config::get().get("keybinds::disable_editor", true) && scene->getChildByType<LevelEditorLayer>(0))) {
-                    isBlockedScene = true;
-                }
+        bool repeat = event.action == geode::KeyboardInputData::Action::Repeat;
+        if (!repeat) m_pressedKeys.insert(event.key);
+
+        if (isModifierKey(event.key)) {
+            if (recording) {
+                if (!repeat) m_pendingModifier = event.key;
+                return ListenerResult::Stop;
             }
             
-            geode::Keybind pressedBind(event.key, event.modifiers);
-
-            for (auto& [id, customBind] : m_customBinds) {
-                if (isBlockedScene && !customBind.ignoreScenes) continue;
-
-                if (customBind.bind == pressedBind && customBind.callback) {
-                    bool isRepeat = (event.action == geode::KeyboardInputData::Action::Repeat);
-                    customBind.callback(isRepeat);
-                }
-            }
-
-            if (!isBlockedScene && event.action == geode::KeyboardInputData::Action::Press && m_bindsMap.contains(pressedBind)) {
-                for (const auto& [windowName, hackName] : m_bindsMap[pressedBind]) {
-                    Gui::get().getWindow(windowName).findHackByName(hackName).toggle();
-                }
-            }
-        }
-        else if (event.action == geode::KeyboardInputData::Action::Release) {
-            m_pressedKeys.erase(event.key);
+            handleBind(geode::Keybind(event.key, geode::KeyboardModifier::None), repeat);
+            return ListenerResult::Propagate;
         }
 
-        return ListenerResult::Propagate;
+        m_pendingModifier = cocos2d::KEY_None;
+        handleBind(geode::Keybind(event.key, event.modifiers), repeat);
+        return recording ? ListenerResult::Stop : ListenerResult::Propagate;
     });
     listener.leak();
 
     auto mouseListener = geode::MouseInputEvent().listen([this](geode::MouseInputData& event) {
-        if (event.action == geode::MouseInputData::Action::Press) {
-            m_pressedMouseButtons.insert(event.button);
-        } else if (event.action == geode::MouseInputData::Action::Release) {
+        if (event.action == geode::MouseInputData::Action::Release) {
             m_pressedMouseButtons.erase(event.button);
+            return ListenerResult::Propagate;
         }
-        return ListenerResult::Propagate;
+
+        m_pressedMouseButtons.insert(event.button);
+
+        auto key = mouseToKey(event.button);
+        if (key == cocos2d::KEY_None) return ListenerResult::Propagate;
+
+        bool recording = !m_recordingWindow.empty() || !m_recordingCustomId.empty();
+        handleBind(geode::Keybind(key, event.modifiers), false);
+        return recording ? ListenerResult::Stop : ListenerResult::Propagate;
     });
     mouseListener.leak();
 }

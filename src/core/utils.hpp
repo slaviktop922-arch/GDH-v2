@@ -21,7 +21,8 @@ namespace GDH { namespace Utils {
     void hsvToRgb(float h, float s, float v, float &r, float &g, float &b);
 
     float getFps(bool only_read = false);
-    void setPitchShifter(int semitones);
+    float getSpeedhack();
+    void setPitchShifter(float semitones);
     void setReverb(float decayTime);
 
     cocos2d::ccColor3B hexToColor(std::string_view hexStr);

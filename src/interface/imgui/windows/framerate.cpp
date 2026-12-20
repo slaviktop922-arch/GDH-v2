@@ -152,8 +152,12 @@ $execute {
         ImGui::SameLine();
         ImGuiWidgetConfig::HackCheckbox("##Pitch_Shifter_Enabled", "invisible.pitch_shifter", false);
         
+        ImGuiWidgetConfig::Checkbox("Only Gameplay", "invisible.speedhack::only_gameplay", false);
+        ImGuiH::Tooltip("Speedhack works only while playing, menus and pause run at normal speed", ImGui::IsItemHovered());
         ImGuiWidgetConfig::HackCheckbox("Speedhack Audio", "invisible.speedhack_audio", false);
         ImGuiWidgetConfig::Checkbox("Sync With Speedhack", "invisible.speedhack_audio::sync", true);
+        ImGuiWidgetConfig::Checkbox("Keep Original Pitch", "invisible.speedhack_audio::keep_pitch", false);
+        ImGuiH::Tooltip("Pitch shifter undoes the pitch change of Speedhack Audio (0.5x -> +12 ST)", ImGui::IsItemHovered());
 
         ImGuiH::SpaceSeparator();
 

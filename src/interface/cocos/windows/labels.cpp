@@ -17,7 +17,7 @@ protected:
     HacksTab* m_tab;
 
     bool init(GDH::Labels::Corner corner, HacksTab* tab, bool emojis) {
-        if (!geode::Popup::init(300.f, 220.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(emojis ? 300.f : 460.f, emojis ? 220.f : 260.f, "GDH_square.png"_spr)) return false;
 
         m_corner = corner;
         m_tab = tab;
@@ -33,47 +33,26 @@ protected:
         closeBtn->setScale(0.75f);
         setCloseButtonSpr(closeBtn);
 
-        std::vector<std::pair<std::string, std::string>> templates = {
-            {"Attempts", "Attempt {attempt}"},
-            {"Best Run", "Best Run: {best_run:5}"},
-            {"Best Time", "Best Time: {best_time}"},
-            {"CPS Counter", "{cps}/{cps_high}/{clicks}"},
-            {"CPS Counter (P1)", "{p1::cps}/{p1::cps_high}/{p1::clicks}"},
-            {"CPS Counter (P2)", "{p2::cps}/{p2::cps_high}/{p2::clicks}"},
-            {"Cheat Indicator", ""},
-            {"Custom text", "Edit me!"},
-            {"Date", "{date}"},
-            {"Death Counter", "{deaths} Deaths"},
-            {"Dual Mode", "Dual: {is_dual_mode}"},
-            {"FPS", "{fps} FPS"},
-            {"Frame", "{frame} Frame"},
-            {"Level Info", "{level_name} by {level_creator}"},
-            {"Level ID", "{level_id}"},
-            {"Level progress", "{progress:2}"},
-            {"Noclip Accuracy (%)", "{noclip_accuracy}%"},
-            {"Normal Percent", "{normal_percent}%"},
-            {"Practice Percent", "{practice_percent}%"},
-            {"Player 1 Information", "{p1::x}{\\n}{p1::y}{\\n}{p1::y_vel}{\\n}P1Flip: {p1::is_upside_down}"},
-            {"Player 2 Information", "{p2::x}{\\n}{p2::y}{\\n}{p2::y_vel}{\\n}P2Flip: {p2::is_upside_down}"},
-            {"Rainbow Text", "Rainbow Text!!"},
-            {"Replay Engine State", "{re_state}"},
-            {"Run Info", "{run_info}"},
-            {"Session time", "{session_time}"},
-            {"Testmode", "{testmode}"},
-            {"Time (12h)", "{time_12}"},
-            {"Time (24h)", "{time_24}"},
-            {"Spacing", "SPACING"}
-        };
-
+        std::vector<std::pair<std::string, std::string>> left, right;
         if (emojis) {
-            templates.clear();
             for (auto& tag : GDH::Labels::getEmojiTags()) {
-                templates.emplace_back(tag, tag);
+                left.emplace_back(tag, tag);
+            }
+        } else {
+            for (auto const& tpl : GDH::Labels::getMainTemplates()) {
+                left.emplace_back(tpl.name, tpl.value);
+            }
+            for (auto const& tpl : GDH::Labels::getVariableTemplates()) {
+                right.emplace_back(tpl.name, tpl.value);
             }
         }
 
-        auto scroll = ScrollLayer::create({600.f, 180.f});
-        scroll->setPosition({winSize.width / 2.f, winSize.height / 2 - 12.f});
+        bool twoColumns = !emojis;
+        float rowWidth = twoColumns ? 800.f : 600.f;
+        float buttonWidth = twoColumns ? 190.f : 220.f;
+
+        auto scroll = ScrollLayer::create({rowWidth, twoColumns ? 220.f : 180.f});
+        scroll->setPosition({winSize.width / 2.f, twoColumns ? 115.f : winSize.height / 2.f - 12.f});
         scroll->m_contentLayer->setLayout(
             ColumnLayout::create()
                 ->setAutoScale(false)
@@ -92,11 +71,8 @@ protected:
 
         scroll->m_contentLayer->addChild(CCNode::create());
 
-        for (auto& [name, value] : templates) {
-            auto menu = CCMenu::create();
-            menu->setContentSize({600.f, 25.f});
-
-            auto btnSprite = ButtonSprite::create(emojis ? " " : name.c_str(), 220, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+        auto createButton = [this, emojis, buttonWidth](const std::string& name, const std::string& value) {
+            auto btnSprite = ButtonSprite::create(emojis ? " " : name.c_str(), buttonWidth, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
 
             if (emojis) {
                 float centerY = btnSprite->getContentSize().height / 2.f;
@@ -117,13 +93,12 @@ protected:
                 tagLabel->setLimitLabelWidth(165.f, 0.5f, 0.1f);
                 btnSprite->addChild(tagLabel);
             }
-            
-            auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, name = name, value = value](auto) {
+
+            return CCMenuItemExt::createSpriteExtra(btnSprite, [this, name = name, value = value](auto) {
                 auto& manager = GDH::Labels::Manager::get();
                 if (name == "Spacing") {
-                    manager.labels[m_corner].push_back(GDH::Labels::Label(10.0f)); 
-                } 
-                else if (name == "Cheat Indicator") {
+                    manager.labels[m_corner].push_back(GDH::Labels::Label(10.0f));
+                } else if (name == "Cheat Indicator") {
                     manager.labels[m_corner].push_back(GDH::Labels::Label(1.f, GDH::Labels::LabelType::CheatIndicator));
 
                     auto& gui = GDH::Gui::get();
@@ -144,9 +119,23 @@ protected:
                 refreshLabelsTab(m_tab);
                 this->m_closeBtn->activate();
             });
-            
-            btn->setPosition({300.f, 12.5f});
-            menu->addChild(btn);
+        };
+
+        size_t rows = std::max(left.size(), right.size());
+        for (size_t i = 0; i < rows; i++) {
+            auto menu = CCMenu::create();
+            menu->setContentSize({rowWidth, 25.f});
+
+            if (i < left.size()) {
+                auto btn = createButton(left[i].first, left[i].second);
+                btn->setPosition({twoColumns ? rowWidth / 2.f - 105.f : rowWidth / 2.f, 12.5f});
+                menu->addChild(btn);
+            }
+            if (twoColumns && i < right.size()) {
+                auto btn = createButton(right[i].first, right[i].second);
+                btn->setPosition({rowWidth / 2.f + 105.f, 12.5f});
+                menu->addChild(btn);
+            }
             scroll->m_contentLayer->addChild(menu);
         }
 
@@ -180,7 +169,7 @@ protected:
     HacksTab* m_tab;
 
     bool init(GDH::Labels::Corner corner, size_t index, HacksTab* tab) {
-        if (!geode::Popup::init(280.f, 210.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(280.f, 240.f, "GDH_square.png"_spr)) return false;
 
         auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
         closeBtn->setScale(0.75f);
@@ -348,6 +337,28 @@ protected:
             ncL->setAnchorPoint({0.f, 0.5f});
             ncL->setPosition({215.f, y});
             menu->addChild(ncL);
+
+            y -= 30.f;
+
+            auto fontLabel = geode::Label::create(label.font, "GoogleSans.fnt"_spr);
+            fontLabel->setScale(0.5f);
+            fontLabel->setPosition({winSize.width / 2, y});
+            menu->addChild(fontLabel);
+
+            for (int dir : {-1, 1}) {
+                auto arrow = CCSprite::create("GDH_arrow.png"_spr);
+                arrow->setScale(0.5f);
+                arrow->setFlipX(dir > 0);
+                auto arrowBtn = CCMenuItemExt::createSpriteExtra(arrow, [&label, fontLabel, dir](auto) {
+                    auto& fonts = GDH::Labels::fonts;
+                    int count = static_cast<int>(fonts.size());
+                    int index = std::find(fonts.begin(), fonts.end(), label.font) - fonts.begin();
+                    label.font = fonts[(index + dir + count) % count];
+                    fontLabel->setText(label.font);
+                });
+                arrowBtn->setPosition({winSize.width / 2 + dir * 70.f, y});
+                menu->addChild(arrowBtn);
+            }
 
         } else if (label.type == GDH::Labels::LabelType::Spacing) {
             auto spaceLabel = geode::Label::create("Spacing (px):", "GoogleSans.fnt"_spr);

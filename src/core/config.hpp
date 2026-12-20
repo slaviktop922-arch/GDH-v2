@@ -105,6 +105,10 @@ public:
         m_values.insert_or_assign(std::move(key), std::move(value));
     }
 
+    bool erase(std::string key) {
+        return m_values.erase(std::move(key)) > 0;
+    }
+
     template <typename T, typename R = optional_ref<T>> requires is_valid_type<T>
     R get(std::string_view key, const T& defaultValue) {
         if (!inited) {

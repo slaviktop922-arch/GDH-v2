@@ -8,6 +8,7 @@
 #include <Geode/binding/FLAlertLayer.hpp>
 
 #include "gui.hpp"
+#include "config.hpp"
 
 std::string GDH::Utils::String::toLowerCase(const std::string& input) {
     std::string result = input;
@@ -243,14 +244,35 @@ float GDH::Utils::getFps(bool only_read) {
     return cachedFps;
 }
 
-void GDH::Utils::setPitchShifter(int semitones) {
+float GDH::Utils::getSpeedhack() {
+    auto& config = Config::get();
+    if (!config.get<bool>("invisible.speedhack", false)) return 1.f;
+
+    if (config.get<bool>("invisible.speedhack::only_gameplay", false)) {
+        auto gjbgl = GJBaseGameLayer::get();
+        if (!gjbgl) return 1.f;
+        if (gjbgl->m_isEditor && gjbgl->m_playbackMode != PlaybackMode::Playing) return 1.f;
+        if (auto pl = PlayLayer::get(); pl && (pl->m_isPaused || pl->m_hasCompletedLevel)) return 1.f;
+    }
+
+    return config.get<float>("invisible.speedhack::value", 1.f);
+}
+
+void GDH::Utils::setPitchShifter(float semitones) {
     static std::vector<FMOD::DSP*> shifters;
+    static FMOD::ChannelGroup* attachedChannel = nullptr;
     auto* channel = FMODAudioEngine::get()->m_backgroundMusicChannel;
     if (!channel) return;
 
-    semitones = std::clamp(semitones, -72, 72);
+    if (channel != attachedChannel) {
+        for (auto* dsp : shifters) dsp->release();
+        shifters.clear();
+        attachedChannel = channel;
+    }
 
-    int count = semitones == 0 ? 0 : std::ceil(std::abs(semitones) / 12.0f);
+    semitones = std::clamp(semitones, -72.f, 72.f);
+
+    int count = std::abs(semitones) < 0.01f ? 0 : std::ceil(std::abs(semitones) / 12.0f);
 
     while (shifters.size() > count) {
         channel->removeDSP(shifters.back());
@@ -265,7 +287,9 @@ void GDH::Utils::setPitchShifter(int semitones) {
         shifters.push_back(dsp);
     }
 
-    float factor = std::pow(2.0f, (static_cast<float>(semitones) / count) / 12.0f);
+    if (count == 0) return;
+
+    float factor = std::pow(2.0f, (semitones / count) / 12.0f);
     for (auto* dsp : shifters) {
         dsp->setParameterFloat(FMOD_DSP_PITCHSHIFT_FFTSIZE, 2048);
         dsp->setParameterFloat(FMOD_DSP_PITCHSHIFT_PITCH, factor);

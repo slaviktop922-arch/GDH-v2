@@ -314,6 +314,76 @@ char const* GDH::Labels::getEmojiFrame(std::string_view tag) {
     return frame;
 }
 
+static const std::vector<GDH::Labels::LabelTemplate> s_mainTemplates = {
+    {"Best Run", "Best Run: {best_run:5}"},
+    {"Best Time", "Best Time: {best_time}"},
+    {"CPS Counter", "{cps}/{cps_high}/{clicks}"},
+    {"CPS Counter (P1)", "{p1::cps}/{p1::cps_high}/{p1::clicks}"},
+    {"CPS Counter (P2)", "{p2::cps}/{p2::cps_high}/{p2::clicks}"},
+    {"Cheat Indicator", ""},
+    {"Custom text", "Edit me!"},
+    {"Date", "{date}"},
+    {"Death Counter", "{deaths} Deaths"},
+    {"Dual Mode", "Dual: {is_dual_mode}"},
+    {"FPS", "{fps} FPS"},
+    {"Frame", "{frame} Frame"},
+    {"Level Info", "{level_name} by {level_creator}"},
+    {"Level Stats", "{total_attempts} Attempts / {total_jumps} Jumps"},
+    {"Noclip Accuracy (%)", "{noclip_accuracy}%"},
+    {"Objects", "{objects} Objects"},
+    {"Player 1 Information", "{p1::x}{\\n}{p1::y}{\\n}{p1::y_vel}{\\n}{p1::rotation}{\\n}P1Flip: {p1::is_upside_down}"},
+    {"Player 2 Information", "{p2::x}{\\n}{p2::y}{\\n}{p2::y_vel}{\\n}{p2::rotation}{\\n}P2Flip: {p2::is_upside_down}"},
+    {"Player Mode", "{p1::gamemode} {p1::speed}"},
+    {"Rainbow Text", "Rainbow Text!!"},
+    {"Replay Engine State", "{re_state}"},
+    {"Run Info", "{run_info}"},
+    {"Session time", "{session_time}"},
+    {"Spacing", ""},
+    {"Speedhack", "Speed: {speedhack}"},
+    {"Testmode", "{testmode}"},
+    {"Time (12h)", "{time_12}"},
+    {"Time (24h)", "{time_24}"},
+    {"TPS", "{tps} TPS"},
+};
+
+static const std::vector<GDH::Labels::LabelTemplate> s_variableTemplates = {
+    {"P1 X Position", "{p1::x}"},
+    {"P1 Y Position", "{p1::y}"},
+    {"P1 Y Velocity", "{p1::y_vel}"},
+    {"P1 Speed", "{p1::speed}"},
+    {"P1 Gravity", "{p1::gravity}"},
+    {"P1 Mini", "{p1::mini}"},
+    {"P1 Upside Down", "{p1::is_upside_down}"},
+    {"P1 Rotation", "{p1::rotation}"},
+    {"P2 X Position", "{p2::x}"},
+    {"P2 Y Position", "{p2::y}"},
+    {"P2 Y Velocity", "{p2::y_vel}"},
+    {"P2 Speed", "{p2::speed}"},
+    {"P2 Gravity", "{p2::gravity}"},
+    {"P2 Mini", "{p2::mini}"},
+    {"P2 Upside Down", "{p2::is_upside_down}"},
+    {"P2 Rotation", "{p2::rotation}"},
+    {"Attempts", "Attempt {attempt}"},
+    {"Total Attempts", "{total_attempts}"},
+    {"Total Jumps", "{total_jumps}"},
+    {"Normal Percent", "{normal_percent}%"},
+    {"Practice Percent", "{practice_percent}%"},
+    {"Time Warp", "Time Warp: {time_warp}"},
+    {"Camera Zoom", "Camera Zoom: {camera_zoom}"},
+    {"Progress %", "{progress:2}"},
+    {"Level Time", "{level_time}"},
+    {"Song ID", "Song {song_id}"},
+    {"Level ID", "{level_id}"},
+};
+
+std::vector<GDH::Labels::LabelTemplate> const& GDH::Labels::getMainTemplates() {
+    return s_mainTemplates;
+}
+
+std::vector<GDH::Labels::LabelTemplate> const& GDH::Labels::getVariableTemplates() {
+    return s_variableTemplates;
+}
+
 $execute {
     GDH::Labels::Manager::get().load();
 }
@@ -438,6 +508,52 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
     } else if (var_name == "p2::is_upside_down") {
         if (!isDualAnd2P || !pl->m_player2) return false;
         stream.append(fmt::format("{}", pl->m_player2->m_isUpsideDown));
+    } else if (var_name == "p1::rotation" || var_name == "p2::rotation") {
+        bool second = var_name[1] == '2';
+        if (!pl || (second && (!isDualAnd2P || !pl->m_player2))) return false;
+        auto player = second ? pl->m_player2 : pl->m_player1;
+        stream.append(fmt::format("P{}ROT: {:.2f}", second ? 2 : 1, player->getRotation()));
+    } else if (var_name == "p1::gamemode" || var_name == "p2::gamemode") {
+        bool second = var_name[1] == '2';
+        if (!pl || (second && (!isDualAnd2P || !pl->m_player2))) return false;
+        auto p = second ? pl->m_player2 : pl->m_player1;
+        stream.append(p->m_isShip ? "Ship" : p->m_isBall ? "Ball" : p->m_isBird ? "UFO" : p->m_isDart ? "Wave" :
+                      p->m_isRobot ? "Robot" : p->m_isSpider ? "Spider" : p->m_isSwing ? "Swing" : "Cube");
+    } else if (var_name == "p1::speed" || var_name == "p2::speed") {
+        bool second = var_name[1] == '2';
+        if (!pl || !pl->m_player1 || (second && (!isDualAnd2P || !pl->m_player2))) return false;
+        auto player = second ? pl->m_player2 : pl->m_player1;
+        float speed = player->m_playerSpeed;
+        stream.append(speed < 0.8f ? "0.5x" : speed < 1.f ? "1x" : speed < 1.2f ? "2x" : speed < 1.45f ? "3x" : "4x");
+    } else if (var_name == "p1::gravity" || var_name == "p2::gravity") {
+        bool second = var_name[1] == '2';
+        if (!pl || !pl->m_player1 || (second && (!isDualAnd2P || !pl->m_player2))) return false;
+        auto player = second ? pl->m_player2 : pl->m_player1;
+        stream.append(fmt::format("{:.2f}", player->m_gravityMod));
+    } else if (var_name == "p1::mini" || var_name == "p2::mini") {
+        bool second = var_name[1] == '2';
+        if (!pl || !pl->m_player1 || (second && (!isDualAnd2P || !pl->m_player2))) return false;
+        auto player = second ? pl->m_player2 : pl->m_player1;
+        stream.append(fmt::format("{}", player->m_vehicleSize != 1.f));
+    } else if (var_name == "camera_zoom") {
+        stream.append(fmt::format("{:.2f}", pl ? pl->m_gameState.m_cameraZoom : 1.f));
+    } else if (var_name == "level_time") {
+        stream.append(GDH::Utils::formatTime(pl ? pl->m_gameState.m_levelTime : 0.0, true));
+    } else if (var_name == "total_attempts") {
+        stream.append(pl ? pl->m_level->m_attempts.value() : 0);
+    } else if (var_name == "total_jumps") {
+        stream.append(pl ? pl->m_level->m_jumps.value() : 0);
+    } else if (var_name == "song_id") {
+        stream.append(pl ? pl->m_level->m_songID : 0);
+    } else if (var_name == "objects") {
+        stream.append(pl && pl->m_objects ? pl->m_objects->count() : 0);
+    } else if (var_name == "time_warp") {
+        stream.append(fmt::format("{:.2f}", pl ? pl->m_gameState.m_timeWarp : 1.f));
+    } else if (var_name == "speedhack") {
+        stream.append(fmt::format("{:.2f}x", GDH::Utils::getSpeedhack()));
+    } else if (var_name == "tps") {
+        auto& config = Config::get();
+        stream.append(fmt::format("{:.0f}", config.get<bool>("invisible.tps", false) ? config.get<float>("invisible.tps::value", 240.f) : 240.f));
     } else if (var_name == "best_run" || var_name.starts_with("best_run:")) {
         if (pl && pl->m_level && pl->m_level->isPlatformer()) return false;
 
@@ -537,6 +653,7 @@ void Manager::save() {
                     labelObj["cps"] = label.cps;
                     labelObj["noclip"] = label.noclip;
                     labelObj["size"] = label.size;
+                    labelObj["font"] = label.font;
                 } break;
                 case LabelType::CheatIndicator: {
                     labelObj["size"] = label.size;
@@ -591,6 +708,7 @@ void Manager::load() {
                     
                     auto& lbl = labelsCorner.emplace_back(i["text"], color, i["size"], rainbow, cps, noclip);
                     lbl.enabled = enabled;
+                    lbl.font = i.value("font", std::string("bigFont.fnt"));
                 } break;
                 case LabelType::CheatIndicator: {
                     float opacity = i.value("opacity", 1.0f);
@@ -733,10 +851,22 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         if (disable_all) return;
 
         auto windowSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
-        
+
         for (auto &[corner, labelVec] : fields->labelObjs) {
             float y = 0.0f, labelsHeight = 0.0f; int i = 0;
             auto cornerProps = getCornerProps(corner);
+
+            auto getLabel = [&]() {
+                if (i < labelVec.size()) return labelVec[i];
+
+                auto label = geode::Label::create("", "bigFont.fnt");
+                label->setEmojiRegistry(getLabelEmojiRegistry());
+                label->setAnchorPoint(cornerProps.anchor);
+                label->setAlignment(cornerProps.align);
+                if (fields->labelsMenu) fields->labelsMenu->addChild(label);
+                labelVec.push_back(label);
+                return label;
+            };
 
             for (const auto &labelObj : manager.labels[corner]) {
                 if (!labelObj.enabled) continue;
@@ -746,22 +876,10 @@ class $modify(LabelsPlayLayer, PlayLayer) {
                     std::string renderedText = labelObj.render();
                     if (renderedText.empty()) continue; 
 
-                    geode::Label *label = nullptr;
-                    if (i < labelVec.size()) {
-                        label = labelVec[i];
-                    } else {
-                        label = geode::Label::create("", "bigFont.fnt");
-                        label->setEmojiRegistry(getLabelEmojiRegistry());
-                        label->setAnchorPoint(cornerProps.anchor);
-                        label->setAlignment(cornerProps.align);
-                        if (fields->labelsMenu) {
-                            fields->labelsMenu->addChild(label);
-                        }
-                        labelVec.push_back(label);
-                    }
-
+                    geode::Label *label = getLabel();
                     i++;
-                
+
+                    if (!label->setFont(labelObj.font)) label->setFont("bigFont.fnt");
                     label->setScale(labelObj.size);
                     label->setText(renderedText);
 
@@ -813,21 +931,10 @@ class $modify(LabelsPlayLayer, PlayLayer) {
                 else if (labelObj.type == LabelType::CheatIndicator) {
                     if (!cheat_indicator_enabled) continue;
                     
-                    geode::Label *label = nullptr;
-                    if (i < labelVec.size()) {
-                        label = labelVec[i];
-                    } else {
-                        label = geode::Label::create(".", "bigFont.fnt");
-                        label->setEmojiRegistry(getLabelEmojiRegistry());
-                        label->setAnchorPoint(cornerProps.anchor);
-                        label->setAlignment(cornerProps.align);
-                        if (fields->labelsMenu) {
-                            fields->labelsMenu->addChild(label);
-                        }
-                        labelVec.push_back(label);
-                    }
-
+                    geode::Label *label = getLabel();
                     i++;
+
+                    label->setFont("bigFont.fnt");
 
                     label->setScale(labelObj.size);
                     label->setText(".");

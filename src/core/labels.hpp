@@ -27,6 +27,12 @@ namespace GDH {
             float end = 0.0f;
         };
 
+        inline const std::vector<std::string> fonts = [] {
+            std::vector<std::string> result = {"bigFont.fnt", "chatFont.fnt", "goldFont.fnt"};
+            for (int i = 1; i <= 59; i++) result.push_back(fmt::format("gjFont{:02}.fnt", i));
+            return result;
+        }();
+
         class Label {
         public:
             bool enabled;
@@ -34,7 +40,8 @@ namespace GDH {
             std::string text;
             std::array<float, 4> color;
             float size;
-            
+            std::string font = "bigFont.fnt";
+
             bool rainbow;
             bool cps;
             bool noclip;
@@ -133,6 +140,14 @@ namespace GDH {
         private:
             Manager() = default;
         };
+
+        struct LabelTemplate {
+            const char* name;
+            const char* value;
+        };
+
+        std::vector<LabelTemplate> const& getMainTemplates();
+        std::vector<LabelTemplate> const& getVariableTemplates();
 
         std::vector<std::string> const& getEmojiTags();
         char const* getEmojiFrame(std::string_view tag);

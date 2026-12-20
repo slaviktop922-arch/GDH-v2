@@ -4,6 +4,8 @@
 #include "../../../core/config.hpp"
 #include "../../../core/utils.hpp"
 
+using namespace geode::prelude;
+
 $execute {
     auto& gui = GDH::Gui::get();
     auto& config = Config::get();
@@ -56,19 +58,37 @@ $execute {
 
         #endif
 
-        tab->addConfigFloatInput("Speedhack Value", "invisible.speedhack::value", 1.f, 0.01f, 50.f, [&gui](float) {
+        auto speedDrag = tab->addConfigFloatInput("Speedhack Value", "invisible.speedhack::value", 1.f, 0.01f, 50.f, [&gui](float) {
             gui.rescanActiveCheats();
         });
         tab->addHackToggle("Speedhack Enabled", "invisible.speedhack", false, [&gui](bool) {
             gui.rescanActiveCheats();
         });
+
+        auto presets = CCMenu::create();
+        presets->setContentSize({340.f, 30.f});
+        presets->setLayout(RowLayout::create()->setGap(6.f)->setAutoScale(false));
+        for (float speed : {0.25f, 0.5f, 0.75f, 1.f, 1.5f, 2.f}) {
+            auto sprite = ButtonSprite::create(fmt::format("{}x", speed).c_str(), 33, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.5f);
+            presets->addChild(CCMenuItemExt::createSpriteExtra(sprite, [&gui, speedDrag, speed](auto) {
+                Config::get().set<float>("invisible.speedhack::value", speed);
+                speedDrag->setValue(speed);
+                gui.rescanActiveCheats();
+            }));
+        }
+        presets->updateLayout();
+        tab->m_scrollLayer->m_contentLayer->addChild(presets);
+        tab->m_currentRow = nullptr;
+
+        tab->addConfigToggle("Only Gameplay", "invisible.speedhack::only_gameplay", false);
         tab->addHackToggle("Speedhack Audio", "invisible.speedhack_audio");
         tab->addConfigToggle("Sync With Speedhack", "invisible.speedhack_audio::sync", true);
+        tab->addConfigToggle("Keep Original Pitch", "invisible.speedhack_audio::keep_pitch", false);
 
         tab->addSeparator();
         tab->prepareNewRow();
 
-        tab->addConfigIntInput("Pitch Shifter (-24 to 24)", "invisible.pitch_shifter::value", 1.f, -12, 12, [&config](int value) {
+        tab->addConfigIntInput("Pitch Shifter (-24 to 24)", "invisible.pitch_shifter::value", 0, -24, 24, [&config](int value) {
             bool enabled = config.get<bool>("invisible.pitch_shifter", false);
             GDH::Utils::setPitchShifter(enabled ? config.get<int>("invisible.pitch_shifter::value", 0) : 0);
         });
