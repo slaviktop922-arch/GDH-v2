@@ -1,4 +1,5 @@
 #include "eleonora_popup.hpp"
+#include "ui.hpp"
 #include "../../core/config.hpp"
 
 using namespace geode::prelude;
@@ -14,16 +15,17 @@ EleonoraPopup* EleonoraPopup::create() {
 }
 
 bool EleonoraPopup::init() {
-    if (!geode::Popup::init(420.f, 270.f, "GDH_square.png"_spr)) return false;
+    if (!geode::Popup::init(420.f, 270.f)) return false;
+    GDH::UI::drawWindowBg(m_bgSprite);
 
     auto winSize = m_mainLayer->getContentSize();
 
-    auto title = geode::Label::create("Eleonora (2021-2026)", "GoogleSans.fnt"_spr);
+    auto title = GDH::UI::label("Eleonora (2021-2026)");
     title->setPosition({winSize.width / 2.f, winSize.height - 18.f});
     title->setScale(0.65f);
     m_mainLayer->addChild(title);
 
-    auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+    auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
     closeBtn->setScale(0.75f);
     this->setCloseButtonSpr(closeBtn);
 
@@ -56,7 +58,7 @@ bool EleonoraPopup::init() {
         content->addChild(image);
     }
 
-    auto text = geode::Label::create(
+    auto text = GDH::UI::label(
         "this is probably the most tragic moment that could happen in my life. "
         "i have a cat, my beloved pet for 5 years, she was always calm, caring, "
         "always purring next to me and just living her best life. "
@@ -69,8 +71,7 @@ bool EleonoraPopup::init() {
         "what actually happened, whether she was just being goofy and hit her head on the floor "
         "like my family told me, or if she suddenly felt sick and fell through no fault of her own. "
         "it's really hard to process all of this considering how much positivity and love she gave me all this time.\n\n"
-        "rest in peace Eleonora (2021-2026)",
-        "GoogleSans.fnt"_spr
+        "rest in peace Eleonora (2021-2026)"
     );
     text->setScale(0.36f);
     text->setMaxWidth(1000.f);
@@ -90,7 +91,7 @@ bool EleonoraPopup::init() {
     menu->setPosition({0.f, 0.f});
     m_mainLayer->addChild(menu);
 
-    auto buttonSprite = ButtonSprite::create("Rest in peace", 300, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+    auto buttonSprite = RoundButton::create("Rest in peace", 300, 30.f, 0.7f);
     auto button = CCMenuItemExt::createSpriteExtra(buttonSprite, [this](CCMenuItemSpriteExtra*) {
         this->onClose(nullptr);
     });

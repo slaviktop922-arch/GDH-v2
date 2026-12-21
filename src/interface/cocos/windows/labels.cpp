@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
+#include "../ui.hpp"
+#include "../theme.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/labels.hpp"
@@ -17,19 +19,20 @@ protected:
     HacksTab* m_tab;
 
     bool init(GDH::Labels::Corner corner, HacksTab* tab, bool emojis) {
-        if (!geode::Popup::init(emojis ? 300.f : 460.f, emojis ? 220.f : 260.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(emojis ? 300.f : 460.f, emojis ? 220.f : 260.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
         m_corner = corner;
         m_tab = tab;
 
         auto winSize = m_mainLayer->getContentSize();
 
-        auto title = geode::Label::create(emojis ? "Add Emoji" : "Add Label", "GoogleSans.fnt"_spr);
+        auto title = GDH::UI::label(emojis ? "Add Emoji" : "Add Label");
         title->setPosition({winSize.width / 2, winSize.height - 18.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         setCloseButtonSpr(closeBtn);
 
@@ -72,7 +75,7 @@ protected:
         scroll->m_contentLayer->addChild(CCNode::create());
 
         auto createButton = [this, emojis, buttonWidth](const std::string& name, const std::string& value) {
-            auto btnSprite = ButtonSprite::create(emojis ? " " : name.c_str(), buttonWidth, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+            auto btnSprite = RoundButton::create(emojis ? " " : name.c_str(), buttonWidth, 26.f, 0.5f);
 
             if (emojis) {
                 float centerY = btnSprite->getContentSize().height / 2.f;
@@ -86,7 +89,7 @@ protected:
                     }
                 }
 
-                auto tagLabel = geode::Label::create(name, "GoogleSans.fnt"_spr);
+                auto tagLabel = GDH::UI::label(name);
                 tagLabel->disableEmojis();
                 tagLabel->setAnchorPoint({0.f, 0.5f});
                 tagLabel->setPosition({40.f, centerY});
@@ -169,9 +172,10 @@ protected:
     HacksTab* m_tab;
 
     bool init(GDH::Labels::Corner corner, size_t index, HacksTab* tab) {
-        if (!geode::Popup::init(280.f, 240.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(280.f, 240.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         setCloseButtonSpr(closeBtn);
 
@@ -185,7 +189,7 @@ protected:
         if (m_index >= manager.labels[m_corner].size()) return false;
         auto& label = manager.labels[m_corner][m_index];
 
-        auto title = geode::Label::create("Edit Label", "GoogleSans.fnt"_spr);
+        auto title = GDH::UI::label("Edit Label");
         title->setPosition({winSize.width / 2, winSize.height - 18.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
@@ -196,14 +200,14 @@ protected:
 
         float y = winSize.height - 50.f;
 
-        auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.75f, [&label](CCMenuItemToggler* sender) {
+        auto toggle = GDH::UI::toggler(0.75f, [&label](CCMenuItemToggler* sender) {
             label.enabled = !sender->isToggled();
         });
         toggle->setPosition({35.f, y});
         toggle->toggle(label.enabled);
         menu->addChild(toggle);
 
-        auto enabledLabel = geode::Label::create("Enabled", "GoogleSans.fnt"_spr);
+        auto enabledLabel = GDH::UI::label("Enabled");
         enabledLabel->setScale(0.6f);
         enabledLabel->setAnchorPoint({0.f, 0.5f});
         enabledLabel->setPosition({60.f, y});
@@ -213,10 +217,8 @@ protected:
 
         if (label.type == GDH::Labels::LabelType::Text) {
             auto input = TextInput::create(240.f, "Text", "chatFont.fnt");
-            if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-                bg->setColor({71, 71, 131}); 
-                bg->setOpacity(255); 
-            }
+            GDH::UI::drawInputBg(input);
+            input->getContentLabel()->setEmojiRegistry(GDH::Labels::getLabelEmojiRegistry());
             input->setPosition({winSize.width / 2, y});
             input->setString(label.text);
             input->setFilter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ ");
@@ -227,16 +229,13 @@ protected:
 
             y -= 35.f;
 
-            auto sizeLabel = geode::Label::create("Size:", "GoogleSans.fnt"_spr);
+            auto sizeLabel = GDH::UI::label("Size:");
             sizeLabel->setScale(0.6f);
             sizeLabel->setPosition({35.f, y});
             menu->addChild(sizeLabel);
 
             auto sizeInput = TextInput::create(50.f, "Size", "chatFont.fnt");
-            if (auto* bg = sizeInput->getChildByType<geode::NineSlice>(0)) { 
-                bg->setColor({71, 71, 131}); 
-                bg->setOpacity(255); 
-            }
+            GDH::UI::drawInputBg(sizeInput);
             sizeInput->setPosition({85.f, y});
             sizeInput->setString(fmt::format("{:.2f}", label.size));
             sizeInput->setFilter("0123456789.");
@@ -247,7 +246,7 @@ protected:
             });
             m_mainLayer->addChild(sizeInput);
 
-            auto colorLabel = geode::Label::create("Color:", "GoogleSans.fnt"_spr);
+            auto colorLabel = GDH::UI::label("Color:");
             colorLabel->setScale(0.6f);
             colorLabel->setPosition({145.f, y});
             menu->addChild(colorLabel);
@@ -299,40 +298,40 @@ protected:
 
             y -= 30.f;
             
-            auto rbToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.5f, [&label](CCMenuItemToggler* sender) {
+            auto rbToggle = GDH::UI::toggler(0.5f, [&label](CCMenuItemToggler* sender) {
                 label.rainbow = !sender->isToggled();
             });
             rbToggle->setPosition({30.f, y});
             rbToggle->toggle(label.rainbow);
             menu->addChild(rbToggle);
 
-            auto rbL = geode::Label::create("Rainbow", "GoogleSans.fnt"_spr);
+            auto rbL = GDH::UI::label("Rainbow");
             rbL->setScale(0.35f);
             rbL->setAnchorPoint({0.f, 0.5f});
             rbL->setPosition({45.f, y});
             menu->addChild(rbL);
 
-            auto cpsToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.5f, [&label](CCMenuItemToggler* sender) {
+            auto cpsToggle = GDH::UI::toggler(0.5f, [&label](CCMenuItemToggler* sender) {
                 label.cps = !sender->isToggled();
             });
             cpsToggle->setPosition({120.f, y});
             cpsToggle->toggle(label.cps);
             menu->addChild(cpsToggle);
 
-            auto cpsL = geode::Label::create("CPS", "GoogleSans.fnt"_spr);
+            auto cpsL = GDH::UI::label("CPS");
             cpsL->setScale(0.35f);
             cpsL->setAnchorPoint({0.f, 0.5f});
             cpsL->setPosition({135.f, y});
             menu->addChild(cpsL);
 
-            auto ncToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.5f, [&label](CCMenuItemToggler* sender) {
+            auto ncToggle = GDH::UI::toggler(0.5f, [&label](CCMenuItemToggler* sender) {
                 label.noclip = !sender->isToggled();
             });
             ncToggle->setPosition({200.f, y});
             ncToggle->toggle(label.noclip);
             menu->addChild(ncToggle);
 
-            auto ncL = geode::Label::create("Noclip", "GoogleSans.fnt"_spr);
+            auto ncL = GDH::UI::label("Noclip");
             ncL->setScale(0.35f);
             ncL->setAnchorPoint({0.f, 0.5f});
             ncL->setPosition({215.f, y});
@@ -340,13 +339,13 @@ protected:
 
             y -= 30.f;
 
-            auto fontLabel = geode::Label::create(label.font, "GoogleSans.fnt"_spr);
+            auto fontLabel = GDH::UI::label(label.font);
             fontLabel->setScale(0.5f);
             fontLabel->setPosition({winSize.width / 2, y});
             menu->addChild(fontLabel);
 
             for (int dir : {-1, 1}) {
-                auto arrow = CCSprite::create("GDH_arrow.png"_spr);
+                auto arrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
                 arrow->setScale(0.5f);
                 arrow->setFlipX(dir > 0);
                 auto arrowBtn = CCMenuItemExt::createSpriteExtra(arrow, [&label, fontLabel, dir](auto) {
@@ -361,16 +360,13 @@ protected:
             }
 
         } else if (label.type == GDH::Labels::LabelType::Spacing) {
-            auto spaceLabel = geode::Label::create("Spacing (px):", "GoogleSans.fnt"_spr);
+            auto spaceLabel = GDH::UI::label("Spacing (px):");
             spaceLabel->setScale(0.4f);
             spaceLabel->setPosition({60.f, y});
             menu->addChild(spaceLabel);
 
             auto spaceInput = TextInput::create(80.f, "Px", "chatFont.fnt");
-            if (auto* bg = spaceInput->getChildByType<geode::NineSlice>(0)) { 
-                bg->setColor({71, 71, 131}); 
-                bg->setOpacity(255); 
-            }
+            GDH::UI::drawInputBg(spaceInput);
             spaceInput->setPosition({150.f, y});
             spaceInput->setString(fmt::format("{:.2f}", label.size));
             spaceInput->setFilter("0123456789.");
@@ -381,16 +377,13 @@ protected:
             });
             m_mainLayer->addChild(spaceInput);
         } else if (label.type == GDH::Labels::LabelType::CheatIndicator) {
-            auto sizeLabel = geode::Label::create("Size (px):", "GoogleSans.fnt"_spr);
+            auto sizeLabel = GDH::UI::label("Size (px):");
             sizeLabel->setScale(0.4f);
             sizeLabel->setPosition({45.f, y});
             menu->addChild(sizeLabel);
 
             auto sizeInput = TextInput::create(50.f, "Px", "chatFont.fnt");
-            if (auto* bg = sizeInput->getChildByType<geode::NineSlice>(0)) { 
-                bg->setColor({71, 71, 131}); 
-                bg->setOpacity(255); 
-            }
+            GDH::UI::drawInputBg(sizeInput);
             sizeInput->setPosition({95.f, y});
             sizeInput->setString(fmt::format("{:.2f}", label.size));
             sizeInput->setFilter("0123456789.");
@@ -401,7 +394,7 @@ protected:
             });
             m_mainLayer->addChild(sizeInput);
 
-            auto opacityLabel = geode::Label::create("Opacity:", "GoogleSans.fnt"_spr);
+            auto opacityLabel = GDH::UI::label("Opacity:");
             opacityLabel->setScale(0.4f);
             opacityLabel->setPosition({160.f, y});
             menu->addChild(opacityLabel);
@@ -443,7 +436,7 @@ protected:
 
         y = 30.f;
         
-        auto upBtn = CCMenuItemExt::createSpriteExtra(CCSprite::create("GDH_arrow.png"_spr), [this, corner, tab](auto) {
+        auto upBtn = CCMenuItemExt::createSpriteExtra(GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent), [this, corner, tab](auto) {
             auto& targetLabels = GDH::Labels::Manager::get().labels[corner];
             if (m_index > 0) {
                 std::swap(targetLabels[m_index - 1], targetLabels[m_index]);
@@ -458,7 +451,7 @@ protected:
         if (m_index == 0) upBtn->setOpacity(100);
         menu->addChild(upBtn);
 
-        auto downBtn = CCMenuItemExt::createSpriteExtra(CCSprite::create("GDH_arrow.png"_spr), [this, corner, tab](auto) {
+        auto downBtn = CCMenuItemExt::createSpriteExtra(GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent), [this, corner, tab](auto) {
             auto& targetLabels = GDH::Labels::Manager::get().labels[corner];
             if (m_index < targetLabels.size() - 1) {
                 std::swap(targetLabels[m_index], targetLabels[m_index + 1]);
@@ -474,7 +467,7 @@ protected:
         if (m_index >= targetLabels.size() - 1) downBtn->setOpacity(100);
         menu->addChild(downBtn);
 
-        auto delBtnSprite = ButtonSprite::create("Delete", 60, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
+        auto delBtnSprite = RoundButton::create("Delete", 60, 25.f, 0.4f);
         auto delBtn = CCMenuItemExt::createSpriteExtra(delBtnSprite, [this, corner, tab](auto) {
             auto& targetLabels = GDH::Labels::Manager::get().labels[corner];
             targetLabels.erase(targetLabels.begin() + m_index);
@@ -525,7 +518,7 @@ void refreshLabelsTab(HacksTab* tab) {
     padsSpacer->setContentSize({5.f, 0.f});
     padsMenu->addChild(padsSpacer);
 
-    auto lbl1 = geode::Label::create("Corner Pad:", "GoogleSans.fnt"_spr);
+    auto lbl1 = GDH::UI::label("Corner Pad:");
     padsMenu->addChild(lbl1);
 
     auto input1 = TextInput::create(55.f, "Pad", "GoogleSans.fnt"_spr);
@@ -535,17 +528,14 @@ void refreshLabelsTab(HacksTab* tab) {
             GDH::Labels::Manager::get().cornerPadding = std::clamp(val.unwrap(), 0.f, 256.f);
         }
     });
-    if (auto* bg = input1->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
+    GDH::UI::drawInputBg(input1);
     padsMenu->addChild(input1);
 
     auto padSpacer = CCNode::create();
     padSpacer->setContentSize({8.f, 0.f});
     padsMenu->addChild(padSpacer);
 
-    auto lbl2 = geode::Label::create("Mid Pad:", "GoogleSans.fnt"_spr);
+    auto lbl2 = GDH::UI::label("Mid Pad:");
     padsMenu->addChild(lbl2);
 
     auto input2 = TextInput::create(55.f, "Pad", "GoogleSans.fnt"_spr);
@@ -555,10 +545,7 @@ void refreshLabelsTab(HacksTab* tab) {
             GDH::Labels::Manager::get().midPadding = std::clamp(val.unwrap(), 0.f, 256.f);
         }
     });
-    if (auto* bg = input2->getChildByType<geode::NineSlice>(0)) { 
-        bg->setColor({71, 71, 131}); 
-        bg->setOpacity(255); 
-    }
+    GDH::UI::drawInputBg(input2);
     padsMenu->addChild(input2);
     padsMenu->updateLayout();
     content->addChild(padsMenu);
@@ -581,7 +568,7 @@ void refreshLabelsTab(HacksTab* tab) {
     leftSpacer->setContentSize({5.f, 0.f});
     selectorRow->addChild(leftSpacer);
 
-    auto leftArrowSprite = CCSprite::create("GDH_arrow.png"_spr);
+    auto leftArrowSprite = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
     leftArrowSprite->setScale(0.6f);
     auto leftBtn = CCMenuItemExt::createSpriteExtra(leftArrowSprite, [tab](auto) {
         if (s_currentCornerIndex > 0) s_currentCornerIndex--;
@@ -593,7 +580,7 @@ void refreshLabelsTab(HacksTab* tab) {
     auto labelWidthContainer = CCNode::create();
     labelWidthContainer->setContentSize({110.f, 20.f});
 
-    auto currentCornerLabel = geode::Label::create(cornerNames[s_currentCornerIndex], "GoogleSans.fnt"_spr);
+    auto currentCornerLabel = GDH::UI::label(cornerNames[s_currentCornerIndex]);
     currentCornerLabel->setScale(0.6f);
     currentCornerLabel->setAlignment(geode::Label::Alignment::Center);
 
@@ -602,7 +589,7 @@ void refreshLabelsTab(HacksTab* tab) {
 
     selectorRow->addChild(labelWidthContainer);
 
-    auto rightArrowSprite = CCSprite::create("GDH_arrow.png"_spr);
+    auto rightArrowSprite = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
     rightArrowSprite->setScale(0.6f);
     rightArrowSprite->setFlipX(true);
     auto rightBtn = CCMenuItemExt::createSpriteExtra(rightArrowSprite, [tab](auto) {
@@ -612,13 +599,13 @@ void refreshLabelsTab(HacksTab* tab) {
     });
     selectorRow->addChild(rightBtn);
 
-    auto addEmojiBtnSprite = ButtonSprite::create("Add Emoji", 70, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.6f);
+    auto addEmojiBtnSprite = RoundButton::create("Add Emoji", 70, 24.f, 0.6f);
     auto addEmojiBtn = CCMenuItemExt::createSpriteExtra(addEmojiBtnSprite, [corner, tab](auto) {
         AddLabelPopup::createEmojis(corner, tab)->show();
     });
     selectorRow->addChild(addEmojiBtn);
 
-    auto addBtnSprite = ButtonSprite::create("Add Label", 70, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.6f);
+    auto addBtnSprite = RoundButton::create("Add Label", 70, 24.f, 0.6f);
     auto addBtn = CCMenuItemExt::createSpriteExtra(addBtnSprite, [corner, tab](auto) {
         AddLabelPopup::create(corner, tab)->show();
     });
@@ -631,7 +618,7 @@ void refreshLabelsTab(HacksTab* tab) {
 
     auto& labelsList = manager.labels[corner];
     if (labelsList.empty()) {
-        auto emptyLabel = geode::Label::create("No labels added here", "GoogleSans.fnt"_spr);
+        auto emptyLabel = GDH::UI::label("No labels added here");
         emptyLabel->setScale(0.45f);
         emptyLabel->setOpacity(100);
         content->addChild(emptyLabel);
@@ -647,7 +634,7 @@ void refreshLabelsTab(HacksTab* tab) {
             itemSpacer->setContentSize({5.f, 0.f});
             itemRow->addChild(itemSpacer);
 
-            auto editBtnSprite = ButtonSprite::create("Edit", 26.f, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.6f);
+            auto editBtnSprite = RoundButton::create("Edit", 26.f, 24.f, 0.6f);
             auto editBtn = CCMenuItemExt::createSpriteExtra(editBtnSprite, [corner, idx, tab](auto) {
                 EditLabelPopup::create(corner, idx, tab)->show();
             });
@@ -656,7 +643,8 @@ void refreshLabelsTab(HacksTab* tab) {
             std::string displayText = (label.type == GDH::Labels::LabelType::Text) ? (label.text.empty() ? "Empty Text" : label.text)
                 : fmt::format("{}: {:.2f}px", (label.type == GDH::Labels::LabelType::Spacing) ? "Spacing" : "Cheat Indicator", label.size);
 
-            auto textLabel = geode::Label::create(displayText, "GoogleSans.fnt"_spr);
+            auto textLabel = GDH::UI::label(displayText);
+            textLabel->setEmojiRegistry(GDH::Labels::getLabelEmojiRegistry());
             itemRow->addChild(textLabel);
             
             itemRow->updateLayout();

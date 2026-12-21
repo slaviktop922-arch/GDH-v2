@@ -56,7 +56,7 @@ void GDH::Utils::UncompleteLevel() {
     auto pl = PlayLayer::get();
 	
 	if (!pl) {
-		GDH::MaterialLayer(FLAlertLayer::create("Uncomplete Level", "Enter playlayer to uncomplete the level", "OK"))->show();
+		GDH::MaterialLayer(FLAlertLayer::create("Uncomplete Level", "Not in the level", "OK"))->show();
 		return;
 	}
 	

@@ -4,6 +4,7 @@
 #include <imgui_stdlib.h>
 #include "layout.hpp"
 #include "../../core/utils.hpp"
+#include "../../core/config.hpp"
 #include <asp/fs.hpp>
 #include <json.hpp>
 
@@ -12,7 +13,7 @@
 #endif
 
 #define COLOR_F32(x) ImVec4 { (((x) >> 24) & 0xFF) / 255.0f, (((x) >> 16) & 0xFF) / 255.0f, (((x) >> 8) & 0xFF) / 255.0f, ((x) & 0xFF) / 255.0f }
-static const auto themeFilePath = geode::Mod::get()->getSaveDir() / "theme.json";
+static const auto themeFilePath = getThemeDataPath();
 
 namespace ImGuiH {
     std::map<Color, ImVec4> colorTable = {

@@ -4,6 +4,7 @@
 class OverlayButton : public cocos2d::CCMenu {
     geode::Function<void()> m_callback;
     cocos2d::CCSprite* m_sprite = nullptr;
+    cocos2d::CCSprite* m_glyph = nullptr;
     cocos2d::CCPoint m_target;
     float m_scale = 0.60f;
     bool m_moved = false;
@@ -30,7 +31,10 @@ public:
     void setCallback(geode::Function<void()>&& cb) { m_callback = std::move(cb); }
     void setVisible(bool visible) override;
     void refreshVisibility();
-    
+    void applyTheme();
+
     void setSizeScale(float scale);
     float getSizeScale() const { return m_scale; }
 };
+
+void refreshOverlayShortcutButtons();

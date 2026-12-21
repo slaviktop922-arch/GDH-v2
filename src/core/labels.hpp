@@ -151,6 +151,7 @@ namespace GDH {
 
         std::vector<std::string> const& getEmojiTags();
         char const* getEmojiFrame(std::string_view tag);
+        geode::EmojiRegistry const& getLabelEmojiRegistry();
     }
 }
 

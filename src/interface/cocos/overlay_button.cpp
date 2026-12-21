@@ -1,5 +1,6 @@
 #include "overlay_button.hpp"
 #include "../../core/config.hpp"
+#include "theme.hpp"
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/GameManager.hpp>
 
@@ -35,7 +36,13 @@ bool OverlayButton::init(const char* file) {
     m_scale = config.get<float>("ui_icon.scale", 0.5f);
     
     m_sprite = CCSprite::create(file);
+    m_sprite->setCascadeOpacityEnabled(true);
     m_sprite->setScale(m_scale);
+
+    m_glyph = CCSprite::create("GDH_buttonUIGlyph.png"_spr);
+    m_glyph->setPosition(m_sprite->getContentSize() / 2.f);
+    m_sprite->addChild(m_glyph);
+    applyTheme();
 
     float m_minOpacity = config.get<float>("ui_icon.minOpacity", 0.80f);
     m_sprite->setOpacity(m_minOpacity * 255);
@@ -55,6 +62,11 @@ bool OverlayButton::init(const char* file) {
     this->setVisible(isVisible);
 
     return true;
+}
+
+void OverlayButton::applyTheme() {
+    m_sprite->setColor(GDH::Theme::get().background);
+    m_glyph->setColor(GDH::Theme::get().accent);
 }
 
 void OverlayButton::setSizeScale(float scale) {

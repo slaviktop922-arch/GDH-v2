@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
+#include "../ui.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/utils.hpp"
@@ -69,7 +70,7 @@ $execute {
         presets->setContentSize({340.f, 30.f});
         presets->setLayout(RowLayout::create()->setGap(6.f)->setAutoScale(false));
         for (float speed : {0.25f, 0.5f, 0.75f, 1.f, 1.5f, 2.f}) {
-            auto sprite = ButtonSprite::create(fmt::format("{}x", speed).c_str(), 33, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.5f);
+            auto sprite = RoundButton::create(fmt::format("{}x", speed).c_str(), 33, 25.f, 0.5f);
             presets->addChild(CCMenuItemExt::createSpriteExtra(sprite, [&gui, speedDrag, speed](auto) {
                 Config::get().set<float>("invisible.speedhack::value", speed);
                 speedDrag->setValue(speed);

@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
+#include "../ui.hpp"
+#include "../theme.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/replayEngine.hpp"
@@ -35,7 +37,8 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(360.f, 300.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(360.f, 300.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
         auto& recorder = GDH::Recorder::get();
         auto winSize = m_mainLayer->getContentSize();
@@ -44,17 +47,17 @@ protected:
         menu->setPosition({0, 0});
         m_mainLayer->addChild(menu);
 
-        auto title = geode::Label::create("Recorder Settings", "GoogleSans.fnt"_spr);
+        auto title = GDH::UI::label("Recorder Settings");
         title->setPosition({winSize.width / 2, winSize.height - 16.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         this->setCloseButtonSpr(closeBtn);
 
         auto createLabel = [&menu](const std::string& text, const cocos2d::CCPoint& position, float scale = 0.6f) {
-            auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+            auto label = GDH::UI::label(text);
             label->setAnchorPoint({0.f, 0.5f});
             label->setPosition(position);
             label->setScale(scale);
@@ -62,7 +65,7 @@ protected:
             return label;
         };
 
-        auto recordToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto recordToggle = GDH::UI::toggler(0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
             auto pl = PlayLayer::get();
             recorder.enabled = !sender->isOn();
@@ -120,7 +123,7 @@ protected:
         
         createLabel("Record", {recordToggle->getPositionX() - 10.f + recordToggle->getScaledContentWidth(), recordToggle->getPositionY()}, 0.7f);
 
-        auto includeAudioToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto includeAudioToggle = GDH::UI::toggler(0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
                 recorder.record_audio = !sender->isOn();
             });
@@ -131,7 +134,7 @@ protected:
         
         createLabel("Audio", {includeAudioToggle->getPositionX() - 10.f + includeAudioToggle->getScaledContentWidth(), includeAudioToggle->getPositionY()}, 0.7f);
 
-        auto hideProgressToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto hideProgressToggle = GDH::UI::toggler(0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
                 GDH::Recorder::get().hide_progress_bar = !sender->isOn();
             });
@@ -141,7 +144,7 @@ protected:
 
         createLabel("Hide Progress", {hideProgressToggle->getPositionX() - 10.f + hideProgressToggle->getScaledContentWidth(), hideProgressToggle->getPositionY()}, 0.7f);
 
-        auto ultraFastToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto ultraFastToggle = GDH::UI::toggler(0.8f,
             [this, &recorder](CCMenuItemToggler* sender) {
             recorder.ultrafast = !sender->isOn();
         });
@@ -151,7 +154,7 @@ protected:
         
         createLabel("Ultrafast", {ultraFastToggle->getPositionX() - 10.f + ultraFastToggle->getScaledContentWidth(), ultraFastToggle->getPositionY()}, 0.7f);
 
-        auto noRewindToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto noRewindToggle = GDH::UI::toggler(0.8f,
             [&recorder](CCMenuItemToggler* sender) {
                 recorder.no_rewind_on_restart = !sender->isOn();
             });
@@ -268,7 +271,7 @@ protected:
         menu->addChild(fadeOutInput);
 
         createLabel("Win Sound", {250.f, 57.f}, 0.5f);
-        auto levelSoundToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+        auto levelSoundToggle = GDH::UI::toggler(0.7f,
             [&recorder](CCMenuItemToggler* sender) {
                 recorder.play_level_complete = !sender->isOn();
             });
@@ -277,7 +280,7 @@ protected:
         menu->addChild(levelSoundToggle);
 
         auto createPresetBtn = [this, &recorder](const std::string& text, float x, int w, int h, int fps, const std::string& bitrate) {
-            auto spr = ButtonSprite::create(text.c_str(), 45, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
+            auto spr = RoundButton::create(text.c_str(), 45, 25.f, 0.4f);
             auto btn = CCMenuItemExt::createSpriteExtra(spr, [this, &recorder, w, h, fps, bitrate](auto) {
                 recorder.width = w;
                 recorder.height = h;
@@ -298,22 +301,16 @@ protected:
         menu->addChild(createPresetBtn("2K", 220.f, 2560, 1440, 60, "70M"));
         menu->addChild(createPresetBtn("4K", 300.f, 3840, 2160, 60, "80M"));
 
-        auto applyStyle = [](geode::TextInput* input) {
-            if (auto* bg = input->getChildByType<geode::NineSlice>(0)) { 
-                bg->setColor({71, 71, 131}); 
-                bg->setOpacity(255); 
-            }
-        };
-        applyStyle(nameInput);
-        applyStyle(widthInput);
-        applyStyle(heightInput);
-        applyStyle(fpsInput);
-        applyStyle(bitrateInput);
-        applyStyle(musicVolumeInput);
-        applyStyle(sfxVolumeInput);
-        applyStyle(afterEndInput);
-        applyStyle(fadeInInput);
-        applyStyle(fadeOutInput);
+        GDH::UI::drawInputBg(nameInput);
+        GDH::UI::drawInputBg(widthInput);
+        GDH::UI::drawInputBg(heightInput);
+        GDH::UI::drawInputBg(fpsInput);
+        GDH::UI::drawInputBg(bitrateInput);
+        GDH::UI::drawInputBg(musicVolumeInput);
+        GDH::UI::drawInputBg(sfxVolumeInput);
+        GDH::UI::drawInputBg(afterEndInput);
+        GDH::UI::drawInputBg(fadeInInput);
+        GDH::UI::drawInputBg(fadeOutInput);
 
         return true;
     }
@@ -350,7 +347,7 @@ protected:
             auto menu = CCMenu::create();
             menu->setContentSize({600.f, 25.f});
 
-            auto btnSprite = ButtonSprite::create(macroName.c_str(), 180, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+            auto btnSprite = RoundButton::create(macroName.c_str(), 180, 26.f, 0.5f);
             auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, macroPath](auto) {
                 auto name = std::string(macroPath.stem().value_or(""));
 
@@ -378,24 +375,22 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(300.f, 280.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(300.f, 280.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
         auto winSize = m_mainLayer->getContentSize();
 
-        auto title = geode::Label::create("Select Replay", "GoogleSans.fnt"_spr);
+        auto title = GDH::UI::label("Select Replay");
         title->setPosition({winSize.width / 2, winSize.height - 18.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         this->setCloseButtonSpr(closeBtn);
 
         auto search = geode::TextInput::create({220.f, 32.f}, "Search macros...", "GoogleSans.fnt"_spr);
-        if (auto* bg = search->getChildByType<geode::NineSlice>(0)) {
-            bg->setColor({71, 71, 131});
-            bg->setOpacity(255);
-        }
+        GDH::UI::drawInputBg(search);
         search->setPosition({winSize.width / 2, winSize.height - 55.f});
         search->setCallback([this](const std::string& text) {
             this->refreshList(text);
@@ -458,16 +453,17 @@ protected:
     bool m_cleanP1FromP2 = false;
 
     bool init() {
-        if (!geode::Popup::init(360.f, 200.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(360.f, 200.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
         auto winSize = m_mainLayer->getContentSize();
 
-        auto title = geode::Label::create("Merge Macros", "GoogleSans.fnt"_spr);
+        auto title = GDH::UI::label("Merge Macros");
         title->setPosition({winSize.width / 2, winSize.height - 16.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         this->setCloseButtonSpr(closeBtn);
 
@@ -476,24 +472,17 @@ protected:
         m_mainLayer->addChild(menu);
 
         auto createLabel = [&menu](const std::string& text, const cocos2d::CCPoint& position, float scale = 0.6f) {
-            auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+            auto label = GDH::UI::label(text);
             label->setAnchorPoint({0.f, 0.5f});
             label->setPosition(position);
             label->setScale(scale);
             menu->addChild(label);
         };
 
-        auto styleInput = [](geode::TextInput* input) {
-            if (auto* bg = input->getChildByType<geode::NineSlice>(0)) {
-                bg->setColor({71, 71, 131});
-                bg->setOpacity(255);
-            }
-        };
-
-        auto createInput = [&menu, &styleInput](float width, const std::string& placeholder, float x, float y) {
+        auto createInput = [&menu](float width, const std::string& placeholder, float x, float y) {
             auto input = geode::TextInput::create(width, placeholder, "GoogleSans.fnt"_spr);
             input->setPosition({x, y});
-            styleInput(input);
+            GDH::UI::drawInputBg(input);
             menu->addChild(input);
             return input;
         };
@@ -501,7 +490,7 @@ protected:
         createLabel("P1:", {15.f, 150.f}, 0.5f);
         p1Input = createInput(130.f, "player 1 macro", 105.f, 150.f);
 
-        auto cleanP2Toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+        auto cleanP2Toggle = GDH::UI::toggler(0.7f,
             [this](CCMenuItemToggler* sender) {
                 m_cleanP2FromP1 = !sender->isOn();
             });
@@ -513,7 +502,7 @@ protected:
         createLabel("P2:", {15.f, 115.f}, 0.5f);
         p2Input = createInput(130.f, "player 2 macro", 105.f, 115.f);
 
-        auto cleanP1Toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.7f,
+        auto cleanP1Toggle = GDH::UI::toggler(0.7f,
             [this](CCMenuItemToggler* sender) {
                 m_cleanP1FromP2 = !sender->isOn();
             });
@@ -525,7 +514,7 @@ protected:
         createLabel("Output:", {15.f, 78.f}, 0.5f);
         outputInput = createInput(220.f, "merged macro", 180.f, 78.f);
 
-        auto pickP1 = ButtonSprite::create("Pick", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto pickP1 = RoundButton::create("Pick", 40, 22.f, 0.4f);
         auto pickP1Btn = CCMenuItemExt::createSpriteExtra(pickP1, [this](auto) {
             if (auto picker = ReplaySelectLayer::create([this](const std::string& name) {
                 p1Input->setString(name);
@@ -536,7 +525,7 @@ protected:
         pickP1Btn->setPosition({205.f, 150.f});
         menu->addChild(pickP1Btn);
 
-        auto pickP2 = ButtonSprite::create("Pick", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto pickP2 = RoundButton::create("Pick", 40, 22.f, 0.4f);
         auto pickP2Btn = CCMenuItemExt::createSpriteExtra(pickP2, [this](auto) {
             if (auto picker = ReplaySelectLayer::create([this](const std::string& name) {
                 p2Input->setString(name);
@@ -547,13 +536,13 @@ protected:
         pickP2Btn->setPosition({205.f, 115.f});
         menu->addChild(pickP2Btn);
 
-        auto hint = geode::Label::create("P1 must be P1-only, P2 must be P2-only. Force clean or clean in the editor", "GoogleSans.fnt"_spr);
+        auto hint = GDH::UI::label("P1 must be P1-only, P2 must be P2-only. Force clean or clean in the editor");
         hint->setPosition({winSize.width / 2, 55.f});
         hint->setScale(0.28f);
         hint->setOpacity(150);
         menu->addChild(hint);
 
-        auto mergeSpr = ButtonSprite::create("Merge", 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.5f);
+        auto mergeSpr = RoundButton::create("Merge", 80, 26.f, 0.5f);
         auto mergeBtn = CCMenuItemExt::createSpriteExtra(mergeSpr, [this](auto) {
             auto result = GDH::ReplayEngine::get().merge_macros(
                 p1Input->getString(),
@@ -611,9 +600,10 @@ protected:
     cocos2d::CCNode* m_contentLayer = nullptr;
 
     bool init() {
-        if (!geode::Popup::init(410.f, 300.f, "GDH_square.png"_spr)) return false;
+        if (!geode::Popup::init(410.f, 300.f)) return false;
+        GDH::UI::drawWindowBg(m_bgSprite);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.75f);
         this->setCloseButtonSpr(closeBtn);
 
@@ -708,7 +698,7 @@ protected:
 
         const char* typeNames[] = { "Physic Frames", "Input Frames" };
 
-        auto typeLeftArrow = CCSprite::create("GDH_arrow.png"_spr);
+        auto typeLeftArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         typeLeftArrow->setScale(0.55f);
         auto typeLeftBtn = CCMenuItemExt::createSpriteExtra(typeLeftArrow, [this](auto) {
             m_frameType = m_frameType == 0 ? 1 : 0;
@@ -719,12 +709,12 @@ protected:
         typeLeftBtn->setPosition({25.f, 275.f});
         menu->addChild(typeLeftBtn);
 
-        auto typeLabel = geode::Label::create(typeNames[m_frameType], "GoogleSans.fnt"_spr);
+        auto typeLabel = GDH::UI::label(typeNames[m_frameType]);
         typeLabel->setScale(0.5f);
         typeLabel->setPosition({100.f, 275.f});
         menu->addChild(typeLabel);
 
-        auto typeRightArrow = CCSprite::create("GDH_arrow.png"_spr);
+        auto typeRightArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         typeRightArrow->setScale(0.55f);
         typeRightArrow->setFlipX(true);
         auto typeRightBtn = CCMenuItemExt::createSpriteExtra(typeRightArrow, [this](auto) {
@@ -736,7 +726,7 @@ protected:
         typeRightBtn->setPosition({175.f, 275.f});
         menu->addChild(typeRightBtn);
 
-        auto toolsSpr = ButtonSprite::create(m_toolsOpen ? "Back" : "Tools", 50, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto toolsSpr = RoundButton::create(m_toolsOpen ? "Back" : "Tools", 50, 22.f, 0.4f);
         auto toolsBtn = CCMenuItemExt::createSpriteExtra(toolsSpr, [this](auto) {
             m_toolsOpen = !m_toolsOpen;
             refresh();
@@ -758,10 +748,7 @@ protected:
 
     geode::TextInput* createStyledInput(float width, const std::string& placeholder, const std::string& value, const std::string& filter, float x, float y, geode::Function<void(const std::string&)> cb) {
         auto input = geode::TextInput::create(width, placeholder, "GoogleSans.fnt"_spr);
-        if (auto* bg = input->getChildByType<geode::NineSlice>(0)) {
-            bg->setColor({71, 71, 131});
-            bg->setOpacity(255);
-        }
+        GDH::UI::drawInputBg(input);
         input->setPosition({x, y});
         input->setString(value);
         if (!filter.empty()) input->setFilter(filter);
@@ -772,7 +759,7 @@ protected:
 
     void buildToolsPage(CCMenu* menu) {
         auto addButton = [&](const std::string& text, float x, float y, float width, geode::Function<void()> action) {
-            auto spr = ButtonSprite::create(text.c_str(), width, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.45f);
+            auto spr = RoundButton::create(text.c_str(), width, 24.f, 0.45f);
             auto btn = CCMenuItemExt::createSpriteExtra(spr, [action = std::move(action)](auto) mutable {
                 action();
             });
@@ -912,7 +899,7 @@ protected:
             });
         }
 
-        auto shiftLabel = geode::Label::create("Shift:", "GoogleSans.fnt"_spr);
+        auto shiftLabel = GDH::UI::label("Shift:");
         shiftLabel->setAnchorPoint({0.f, 0.5f});
         shiftLabel->setScale(0.5f);
         shiftLabel->setPosition({90.f, 130.f});
@@ -950,11 +937,11 @@ protected:
         m_page = std::clamp(m_page, 0, totalPages - 1);
 
         if (!frames.empty()) {
-            auto headerLabel = geode::Label::create("Sel                    Frame                    Player                          X                                       Y                             YAccel", "GoogleSans.fnt"_spr);
+            auto headerLabel = GDH::UI::label("Sel                    Frame                    Player                          X                                       Y                             YAccel");
             headerLabel->setAnchorPoint({0.f, 0.5f});
             headerLabel->setScale(0.4f);
             headerLabel->setPosition({25.f, 253.f});
-            headerLabel->setColor({180, 180, 220});
+            headerLabel->setColor(GDH::Theme::mix(GDH::Theme::get().text, GDH::Theme::get().frame, 0.3f));
             menu->addChild(headerLabel);
         }
 
@@ -979,8 +966,7 @@ protected:
                     ->setGap(8.f)
             );
 
-            auto selSpr = ButtonSprite::create(">", 18, true, "GoogleSans.fnt"_spr, isSel ? "GDH_button_02.png"_spr : "GDH_button_01.png"_spr, 22.f, 0.4f);
-            selSpr->m_label->setColor(isSel ? ccColor3B({33, 33, 78}) : ccColor3B({255, 255, 255}));
+            auto selSpr = RoundButton::create(">", 18, 22.f, 0.4f, isSel);
             auto selBtn = CCMenuItemExt::createSpriteExtra(selSpr, [this, idx](auto) {
                 m_selectedIndex = idx;
                 refresh();
@@ -994,7 +980,7 @@ protected:
             frameInput->removeFromParent();
             rowMenu->addChild(frameInput);
 
-            auto pBtnSpr = ButtonSprite::create(frame.isPlayer2 ? "P2" : "P1", 24, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+            auto pBtnSpr = RoundButton::create(frame.isPlayer2 ? "P2" : "P1", 24, 22.f, 0.4f);
             auto pBtn = CCMenuItemExt::createSpriteExtra(pBtnSpr, [this, &frame](auto) {
                 frame.isPlayer2 = !frame.isPlayer2;
                 refresh();
@@ -1024,7 +1010,7 @@ protected:
         }
 
         if (frames.empty()) {
-            auto emptyLabel = geode::Label::create("No physic frames", "GoogleSans.fnt"_spr);
+            auto emptyLabel = GDH::UI::label("No physic frames");
             emptyLabel->setScale(0.45f);
             emptyLabel->setOpacity(120);
             emptyLabel->setPosition({205.f, 150.f});
@@ -1050,11 +1036,11 @@ protected:
         m_page = std::clamp(m_page, 0, totalPages - 1);
 
         if (!frames.empty()) {
-            auto headerLabel = geode::Label::create("Sel                         Frame                         Player                            Button                               Action", "GoogleSans.fnt"_spr);
+            auto headerLabel = GDH::UI::label("Sel                         Frame                         Player                            Button                               Action");
             headerLabel->setAnchorPoint({0.f, 0.5f});
             headerLabel->setScale(0.4f);
             headerLabel->setPosition({25.f, 253.f});
-            headerLabel->setColor({180, 180, 220});
+            headerLabel->setColor(GDH::Theme::mix(GDH::Theme::get().text, GDH::Theme::get().frame, 0.3f));
             menu->addChild(headerLabel);
         }
 
@@ -1079,8 +1065,7 @@ protected:
                     ->setGap(12.f)
             );
 
-            auto selSpr = ButtonSprite::create(">", 18, true, "GoogleSans.fnt"_spr, isSel ? "GDH_button_02.png"_spr : "GDH_button_01.png"_spr, 22.f, 0.4f);
-            selSpr->m_label->setColor(isSel ? ccColor3B({33, 33, 78}) : ccColor3B({255, 255, 255}));
+            auto selSpr = RoundButton::create(">", 18, 22.f, 0.4f, isSel);
             auto selBtn = CCMenuItemExt::createSpriteExtra(selSpr, [this, idx](auto) {
                 m_selectedIndex = idx;
                 refresh();
@@ -1093,7 +1078,7 @@ protected:
             frameInput->removeFromParent();
             rowMenu->addChild(frameInput);
 
-            auto pBtnSpr = ButtonSprite::create(frame.isPlayer2 ? "P2" : "P1", 28, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+            auto pBtnSpr = RoundButton::create(frame.isPlayer2 ? "P2" : "P1", 28, 22.f, 0.4f);
             auto pBtn = CCMenuItemExt::createSpriteExtra(pBtnSpr, [this, &frame](auto) {
                 frame.isPlayer2 = !frame.isPlayer2;
                 refresh();
@@ -1101,14 +1086,14 @@ protected:
             rowMenu->addChild(pBtn);
 
             const char* btnName = frame.button == 1 ? "Jump" : frame.button == 2 ? "Left" : frame.button == 3 ? "Right" : frame.button == 5 ? "L+R" : "Unknown";
-            auto btnSpr = ButtonSprite::create(btnName, 60, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+            auto btnSpr = RoundButton::create(btnName, 60, 22.f, 0.4f);
             auto btnItem = CCMenuItemExt::createSpriteExtra(btnSpr, [this, &frame](auto) {
                 frame.button = frame.button < 3 ? frame.button + 1 : 1;
                 refresh();
             });
             rowMenu->addChild(btnItem);
 
-            auto actSpr = ButtonSprite::create(frame.down ? "Push" : "Release", 60, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+            auto actSpr = RoundButton::create(frame.down ? "Push" : "Release", 60, 22.f, 0.4f);
             auto actBtn = CCMenuItemExt::createSpriteExtra(actSpr, [this, &frame](auto) {
                 frame.down = !frame.down;
                 refresh();
@@ -1120,7 +1105,7 @@ protected:
         }
 
         if (frames.empty()) {
-            auto emptyLabel = geode::Label::create("No input frames", "GoogleSans.fnt"_spr);
+            auto emptyLabel = GDH::UI::label("No input frames");
             emptyLabel->setScale(0.45f);
             emptyLabel->setOpacity(120);
             emptyLabel->setPosition({205.f, 150.f});
@@ -1140,7 +1125,7 @@ protected:
     void buildBottomControls(CCMenu* menu, Frames& frames, geode::Function<void()> makeNew) {
         int totalPages = pageCount(frames);
 
-        auto prevArrow = CCSprite::create("GDH_arrow.png"_spr);
+        auto prevArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         prevArrow->setScale(0.45f);
         auto prevBtn = CCMenuItemExt::createSpriteExtra(prevArrow, [this](auto) {
             if (m_page > 0) { m_page--; m_selectedIndex = -1; refresh(); }
@@ -1150,12 +1135,12 @@ protected:
         if (m_page <= 0) prevBtn->setOpacity(100);
         menu->addChild(prevBtn);
 
-        auto pageLabel = geode::Label::create(fmt::format("{}/{}", m_page + 1, totalPages), "GoogleSans.fnt"_spr);
+        auto pageLabel = GDH::UI::label(fmt::format("{}/{}", m_page + 1, totalPages));
         pageLabel->setScale(0.4f);
         pageLabel->setPosition({50.f, 18.f});
         menu->addChild(pageLabel);
 
-        auto nextArrow = CCSprite::create("GDH_arrow.png"_spr);
+        auto nextArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         nextArrow->setScale(0.45f);
         nextArrow->setFlipX(true);
         auto nextBtn = CCMenuItemExt::createSpriteExtra(nextArrow, [this, totalPages](auto) {
@@ -1170,7 +1155,7 @@ protected:
             m_goToValue = text;
         });
 
-        auto goBtnSpr = ButtonSprite::create("Go", 35, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto goBtnSpr = RoundButton::create("Go", 35, 22.f, 0.4f);
         auto goBtn = CCMenuItemExt::createSpriteExtra(goBtnSpr, [this, &frames](auto) {
             if (auto val = geode::utils::numFromString<uint64_t>(m_goToValue)) {
                 uint64_t target = val.unwrap();
@@ -1187,7 +1172,7 @@ protected:
         goBtn->setPosition({375.f, 275.f});
         menu->addChild(goBtn);
 
-        auto addSpr = ButtonSprite::create("Add", 55, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto addSpr = RoundButton::create("Add", 55, 22.f, 0.4f);
         auto addBtn = CCMenuItemExt::createSpriteExtra(addSpr, [this, makeNew = std::move(makeNew)](auto) mutable {
             makeNew();
             refresh();
@@ -1197,7 +1182,7 @@ protected:
 
         bool hasSel = !frames.empty() && m_selectedIndex >= 0 && m_selectedIndex < (int)frames.size();
 
-        auto remSpr = ButtonSprite::create("Remove", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto remSpr = RoundButton::create("Remove", 65, 22.f, 0.4f);
         if (!hasSel) remSpr->setColor({150, 150, 150});
         auto remBtn = CCMenuItemExt::createSpriteExtra(remSpr, [this, &frames](auto) {
             frames.erase(frames.begin() + m_selectedIndex);
@@ -1209,7 +1194,7 @@ protected:
         remBtn->setEnabled(hasSel);
         menu->addChild(remBtn);
 
-        auto upSpr = ButtonSprite::create("Up", 45, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto upSpr = RoundButton::create("Up", 45, 22.f, 0.4f);
         if (!hasSel || m_selectedIndex <= 0) upSpr->setColor({150, 150, 150});
         auto upBtn = CCMenuItemExt::createSpriteExtra(upSpr, [this, &frames](auto) {
             if (m_selectedIndex > 0) {
@@ -1223,7 +1208,7 @@ protected:
         upBtn->setEnabled(hasSel && m_selectedIndex > 0);
         menu->addChild(upBtn);
 
-        auto downSpr = ButtonSprite::create("Down", 55, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 22.f, 0.4f);
+        auto downSpr = RoundButton::create("Down", 55, 22.f, 0.4f);
         if (!hasSel || m_selectedIndex >= (int)frames.size() - 1) downSpr->setColor({150, 150, 150});
         auto downBtn = CCMenuItemExt::createSpriteExtra(downSpr, [this, &frames](auto) {
             if (m_selectedIndex < (int)frames.size() - 1) {
@@ -1279,7 +1264,7 @@ $execute {
         };
 
         // Record Toggle
-        auto recordToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto recordToggle = GDH::UI::toggler(0.8f,
             [&engine, turnOffOthers](CCMenuItemToggler* sender) {
                 if (!sender->isOn()) {
                     if (engine.get_actions_size() > 0) {
@@ -1329,7 +1314,7 @@ $execute {
         engineTab->addChild(tab->AddTextToToggle("Record", recordToggle));
 
         // Play Toggle
-        auto playToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto playToggle = GDH::UI::toggler(0.8f,
             [&engine, turnOffOthers](CCMenuItemToggler* sender) {
                 if (!sender->isOn()) {
                     turnOffOthers(6969);
@@ -1347,7 +1332,7 @@ $execute {
         engineTab->addChild(tab->AddTextToToggle("Play", playToggle));
 
         // Continue Toggle
-        auto continueToggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f,
+        auto continueToggle = GDH::UI::toggler(0.8f,
             [&engine, turnOffOthers](CCMenuItemToggler* sender) {
                 if (!sender->isOn()) {
                     turnOffOthers(5252);
@@ -1374,16 +1359,13 @@ $execute {
         
         // Replay Name Input
         auto replayNameInput = geode::TextInput::create(220.f, "Replay Name", "GoogleSans.fnt"_spr);
-        if (auto* bg = replayNameInput->getChildByType<geode::NineSlice>(0)) { 
-            bg->setColor({71, 71, 131}); 
-            bg->setOpacity(255); 
-        }
+        GDH::UI::drawInputBg(replayNameInput);
         replayNameInput->setPosition({118.f, 200.f});
         replayNameInput->setString(engine.replay_name);
         replayNameInput->setCallback([&engine](const std::string& text) { engine.replay_name = text; });
         engineTab->addChild(replayNameInput);
 
-        auto replayList = CCSprite::create("GDH_arrow.png"_spr);
+        auto replayList = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         replayList->setScale(0.65f);
         replayList->setRotation(-90.f);
         auto replayListClick = CCMenuItemExt::createSpriteExtra(replayList, [replayNameInput](CCMenuItemSpriteExtra* sender) {
@@ -1392,7 +1374,7 @@ $execute {
         replayListClick->setPosition({245.f, 200.f});
         engineTab->addChild(replayListClick);
 
-        auto saveButton = ButtonSprite::create("Save", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto saveButton = RoundButton::create("Save", 65, 30.f, 0.7f);
         auto saveButtonClick = CCMenuItemExt::createSpriteExtra(saveButton, [&engine](CCMenuItemSpriteExtra* sender) {
             auto path = getFolderMacroPath() / (engine.replay_name + ".re4");
 
@@ -1416,7 +1398,7 @@ $execute {
         saveButtonClick->setPosition({48, 163});
         engineTab->addChild(saveButtonClick);
 
-        auto loadButton = ButtonSprite::create("Load", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto loadButton = RoundButton::create("Load", 65, 30.f, 0.7f);
         auto loadButtonClick = CCMenuItemExt::createSpriteExtra(loadButton, [&engine](CCMenuItemSpriteExtra* sender) {
             if (engine.get_actions_size() > 0) {
                 auto popup = geode::createQuickPopup(
@@ -1439,7 +1421,7 @@ $execute {
         loadButtonClick->setPosition({135, 163});
         engineTab->addChild(loadButtonClick);
 
-        auto cleanButton = ButtonSprite::create("Clear", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto cleanButton = RoundButton::create("Clear", 65, 30.f, 0.7f);
         auto cleanButtonClick = CCMenuItemExt::createSpriteExtra(cleanButton, [&engine](CCMenuItemSpriteExtra* sender) {
             if (engine.get_actions_size() > 0) {
                 auto popup = geode::createQuickPopup(
@@ -1464,7 +1446,7 @@ $execute {
         cleanButtonClick->setPosition({222, 163});
         engineTab->addChild(cleanButtonClick);
 
-        auto importButton = CCSprite::create("GDH_importBtn.png"_spr);
+        auto importButton = GDH::UI::icon("GDH_importBtn.png"_spr, GDH::Theme::get().accent);
         importButton->setScale(0.65f);
 
         auto importButtonClick = CCMenuItemExt::createSpriteExtra(importButton, [&engine](CCMenuItemSpriteExtra* sender) {
@@ -1504,7 +1486,7 @@ $execute {
         importButtonClick->setPosition({315.f, 200.f});
         engineTab->addChild(importButtonClick);
 
-        auto deleteButton = CCSprite::create("GDH_removeBtn.png"_spr);
+        auto deleteButton = GDH::UI::icon("GDH_removeBtn.png"_spr, GDH::Theme::get().accent);
         deleteButton->setScale(0.65f);
         
         auto deleteButtonClick = CCMenuItemExt::createSpriteExtra(deleteButton, [&engine, replayNameInput](CCMenuItemSpriteExtra* sender) {
@@ -1533,28 +1515,28 @@ $execute {
         deleteButtonClick->setPosition({280.f, 200.f});
         engineTab->addChild(deleteButtonClick);
 
-        auto editorButton = ButtonSprite::create("Editor", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto editorButton = RoundButton::create("Editor", 65, 30.f, 0.7f);
         auto editorButtonClick = CCMenuItemExt::createSpriteExtra(editorButton, [](CCMenuItemSpriteExtra* sender) {
             MacroEditorLayer::create()->show();
         });
         editorButtonClick->setPosition({300.f, 55.f});
         engineTab->addChild(editorButtonClick);
 
-        auto mergeButton = ButtonSprite::create("Merge", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto mergeButton = RoundButton::create("Merge", 65, 30.f, 0.7f);
         auto mergeButtonClick = CCMenuItemExt::createSpriteExtra(mergeButton, [](CCMenuItemSpriteExtra* sender) {
             MergeMacroLayer::create()->show();
         });
         mergeButtonClick->setPosition({300.f, 90.f});
         engineTab->addChild(mergeButtonClick);
 
-        auto recorderButton = ButtonSprite::create("Recorder", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 30.f, 0.7f);
+        auto recorderButton = RoundButton::create("Recorder", 65, 30.f, 0.7f);
         auto recorderButtonClick = CCMenuItemExt::createSpriteExtra(recorderButton, [&engine, infoLabel](CCMenuItemSpriteExtra* sender) {
             RecorderLayer::create()->show();
         });
         recorderButtonClick->setPosition({300.f, 20.f});
         engineTab->addChild(recorderButtonClick);
 
-        auto accuracy_fix_toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [&config](CCMenuItemToggler* sender) {
+        auto accuracy_fix_toggle = GDH::UI::toggler(0.8f, [&config](CCMenuItemToggler* sender) {
             config.set<bool>("engine::accuracy_fix", !sender->isOn());
         });
         accuracy_fix_toggle->toggle(config.get<bool>("engine::accuracy_fix", true));
@@ -1562,7 +1544,7 @@ $execute {
         engineTab->addChild(accuracy_fix_toggle);
         engineTab->addChild(tab->AddTextToToggle("Accuracy Fix", accuracy_fix_toggle));
 
-        auto y_velocity_toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [&config](CCMenuItemToggler* sender) {
+        auto y_velocity_toggle = GDH::UI::toggler(0.8f, [&config](CCMenuItemToggler* sender) {
             config.set<bool>("engine::velocity_fix", !sender->isOn());
         });
         y_velocity_toggle->toggle(config.get<bool>("engine::velocity_fix", false));
@@ -1570,7 +1552,7 @@ $execute {
         engineTab->addChild(y_velocity_toggle);
         engineTab->addChild(tab->AddTextToToggle("Y Velocity Fix", y_velocity_toggle));
 
-        auto ignore_inputs_toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [&config](CCMenuItemToggler* sender) {
+        auto ignore_inputs_toggle = GDH::UI::toggler(0.8f, [&config](CCMenuItemToggler* sender) {
             config.set<bool>("engine::ignore_inputs", !sender->isOn());
         });
         ignore_inputs_toggle->toggle(config.get<bool>("engine::ignore_inputs", true));

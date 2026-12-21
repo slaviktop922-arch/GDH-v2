@@ -1,6 +1,8 @@
 #include "hacks_layer.hpp"
 #include "eleonora_popup.hpp"
+#include "ui.hpp"
 #include "../../core/config.hpp"
+#include "theme.hpp"
 #include "../../core/gui.hpp"
 #include "../../core/labels.hpp"
 
@@ -13,8 +15,8 @@ HacksLayer::~HacksLayer() {
 }
 
 bool HacksLayer::init() {
-    if (!Popup::init(460.f, 260.f, "GDH_square.png"_spr))
-        return false;
+    if (!Popup::init(460.f, 260.f)) return false;
+    GDH::UI::drawWindowBg(m_bgSprite);
 
     auto& gui = GDH::Gui::get();
     auto& config = Config::get();
@@ -33,7 +35,7 @@ bool HacksLayer::init() {
         close_menu->setID("close-btn"_spr);
         close_menu->setPosition({0.f, 0.f});
     
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
+        auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
         closeBtn->setScale(0.6f);
     
         auto closeBtnClick = CCMenuItemExt::createSpriteExtra(closeBtn, [this](CCMenuItemSpriteExtra*) {
@@ -52,7 +54,7 @@ bool HacksLayer::init() {
         addChild(close_menu);
     }
 
-    auto version = geode::Label::create(geode::Mod::get()->getVersion().toVString(), "GoogleSans.fnt"_spr);
+    auto version = GDH::UI::label(geode::Mod::get()->getVersion().toVString());
     version->setAnchorPoint({1.f, 0.f});
     version->setScale(0.5f);
     version->setPosition({CCDirector::get()->getScreenRight() - 6.f, 10.f});
@@ -60,7 +62,7 @@ bool HacksLayer::init() {
     version->runAction(CCFadeTo::create(0.15f, 175));
     addChild(version);
     
-    auto logo = cocos2d::CCSprite::create("GDH_logo.png"_spr);
+    auto logo = GDH::UI::icon("GDH_logo.png"_spr, GDH::Theme::get().accent);
     logo->setAnchorPoint({1.f, 0.f});
     logo->setScale(0.3f);
     logo->setPosition({CCDirector::get()->getScreenRight() - 6.f - version->getScaledContentWidth(), 6.f});
@@ -68,11 +70,9 @@ bool HacksLayer::init() {
     logo->runAction(CCFadeTo::create(0.15f, 200));
     addChild(logo);
 
-    auto panel = geode::NineSlice::create("GDH_roundBG.png"_spr);
+    auto panel = GDH::UI::rect(GDH::Theme::get().panel, {100.f, 250.f});
     panel->setAnchorPoint({0, 0});
-    panel->setColor({50, 50, 107});
     panel->setPosition({5.f, 5.f});
-    panel->setContentSize({100.f, 250.f});
     m_mainLayer->addChild(panel);
 
     m_tabsScrollLayer = geode::ScrollLayer::create({200.f, 250.f});
@@ -88,8 +88,7 @@ bool HacksLayer::init() {
         if (winName == "Framerate" || winName == "Invisible")
             continue;
 
-        auto button = ButtonSprite::create(winName.c_str(), 90, true, "GoogleSans.fnt"_spr, (i == m_index) ? "GDH_button_02.png"_spr : "GDH_button_01.png"_spr, 30.f, 0.7f);
-        button->m_label->setColor((i == m_index) ? ccColor3B({33, 33, 78}) : ccColor3B({255, 255, 255}));
+        auto button = RoundButton::create(winName, 90, 30.f, 0.7f, i == m_index);
         button->setScale(0.8f);
 
         auto buttonClick = CCMenuItemExt::createSpriteExtra(button, [this, i](CCMenuItemSpriteExtra* sender) {
@@ -192,11 +191,7 @@ void HacksLayer::switchTab(int newIndex) {
     for (size_t i = 0; i < m_buttonTabs.size(); i++) {
         auto* button = m_buttonTabs[i];
         if (button) {
-            auto* btnSprite = static_cast<ButtonSprite*>(button->getChildren()->objectAtIndex(0));
-            if (btnSprite) {
-                btnSprite->updateBGImage(i == m_index ? "GDH_button_02.png"_spr : "GDH_button_01.png"_spr);
-                btnSprite->m_label->setColor((i == m_index) ? ccColor3B({33, 33, 78}) : ccColor3B({255, 255, 255}));
-            }
+            static_cast<RoundButton*>(button->getNormalImage())->setActive(i == m_index);
         }
     }
 }

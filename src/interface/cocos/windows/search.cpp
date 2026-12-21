@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
+#include "../ui.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/utils.hpp"
@@ -141,13 +142,10 @@ $execute {
         );
 
         auto input = TextInput::create(210.f, "Search hack...", "GoogleSans.fnt"_spr);
-        if (auto* bg = input->getChildByType<geode::NineSlice>(0)) {
-            bg->setColor({71, 71, 131});
-            bg->setOpacity(255);
-        }
+        GDH::UI::drawInputBg(input);
         searchRow->addChild(input);
 
-        auto btnSprite = ButtonSprite::create("Search", 65, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 24.f, 0.5f);
+        auto btnSprite = RoundButton::create("Search", 65, 24.f, 0.5f);
         auto searchBtn = CCMenuItemExt::createSpriteExtra(btnSprite, [tab, input](auto) {
             refreshSearchResults(tab, input->getString());
         });

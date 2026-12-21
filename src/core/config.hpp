@@ -18,6 +18,7 @@ inline asp::fs::Path getFileDataPath() { return getFolderPath() / "config3.json"
 inline asp::fs::Path getLabelsDataPath() { return getFolderPath() / "labels.json"; }
 inline asp::fs::Path getColorsDataPath() { return getFolderPath() / "colors.txt"; }
 inline asp::fs::Path getKeybindsDataPath() { return getFolderPath() / "keybinds.json"; }
+inline asp::fs::Path getThemeDataPath() { return getFolderPath() / "theme.json"; }
 
 template <typename T>
 struct requires_ref {

@@ -273,7 +273,7 @@ static auto const& getEmojiTable() {
     return table;
 }
 
-static geode::EmojiRegistry const& getLabelEmojiRegistry() {
+geode::EmojiRegistry const& GDH::Labels::getLabelEmojiRegistry() {
     static auto registry = [] {
         geode::EmojiRegistry result;
         for (auto [tag, frame] : getEmojiTable()) {

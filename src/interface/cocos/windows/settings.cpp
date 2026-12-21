@@ -6,6 +6,7 @@
 #include "../overlay_button.hpp"
 #include "../hacks_layer.hpp"
 #include "../eleonora_popup.hpp"
+#include "../theme_editor.hpp"
 
 $execute {
     auto& gui = GDH::Gui::get();
@@ -52,6 +53,14 @@ $execute {
         tab->addConfigToggle("Show scrollbars", "ui.show_scrollbars", true, [](bool enabled) {
             if (HacksLayer::isOpened()) {
                 HacksLayer::get()->updateScrollbars();
+            }
+        });
+
+        tab->addSeparator();
+
+        tab->addConfigButton("Theme Editor", []() {
+            if (auto popup = ThemeEditorPopup::create()) {
+                popup->show();
             }
         });
 

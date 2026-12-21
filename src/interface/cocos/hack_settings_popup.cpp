@@ -1,6 +1,8 @@
 #include "hack_settings_popup.hpp"
 #include "../../core/config.hpp"
 #include "../../core/utils.hpp"
+#include "theme.hpp"
+#include "ui.hpp"
 
 void updatePopupRowAlignment(cocos2d::CCMenu* row) {
     if (!row) return;
@@ -20,17 +22,18 @@ HackSettingsPopup* HackSettingsPopup::create(GDH::Hack& hack) {
 }
 
 bool HackSettingsPopup::init(GDH::Hack& hack) {
-    if (!geode::Popup::init(260.f, 230.f, "GDH_square.png"_spr)) return false;
+    if (!geode::Popup::init(260.f, 230.f)) return false;
+    GDH::UI::drawWindowBg(m_bgSprite);
 
     m_hack = &hack;
     auto winSize = m_mainLayer->getContentSize();
 
-    auto title = geode::Label::create(hack.getName() + " Settings", "GoogleSans.fnt"_spr);
+    auto title = GDH::UI::label(hack.getName() + " Settings");
     title->setPosition({winSize.width / 2.f, winSize.height - 18.f});
     title->setScale(0.6f);
     m_mainLayer->addChild(title);
 
-    auto closeBtn = cocos2d::CCSprite::create("GDH_closeBtn.png"_spr);
+    auto closeBtn = GDH::UI::iconButton("GDH_closeBtn.png"_spr, "GDH_closeGlyph.png"_spr);
     closeBtn->setScale(0.75f);
     this->setCloseButtonSpr(closeBtn);
 
@@ -77,7 +80,7 @@ void HackSettingsPopup::addConfigToggle(const std::string& labelText, const std:
     auto& config = Config::get();
     prepareNewRow();
     
-    auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
+    auto toggle = GDH::UI::toggler(0.8f, [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
         bool newValue = !sender->isOn();
         Config::get().set<bool>(key, newValue);
         if (callback) {
@@ -87,7 +90,7 @@ void HackSettingsPopup::addConfigToggle(const std::string& labelText, const std:
     toggle->toggle(config.get<bool>(key, defaultValue));
     m_currentRow->addChild(toggle);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setScale(0.55f); 
     if (label->getScaledContentSize().width > 160.f) {
         label->setScale(160.f / label->getContentSize().width);
@@ -108,7 +111,7 @@ void HackSettingsPopup::addConfigIntInput(const std::string& labelText, const st
     });
     m_currentRow->addChild(drag);
     
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setScale(0.55f);
     if (label->getScaledContentSize().width > 160.f) {
         label->setScale(160.f / label->getContentSize().width);
@@ -129,7 +132,7 @@ void HackSettingsPopup::addConfigFloatInput(const std::string& labelText, const 
     });
     m_currentRow->addChild(drag);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setScale(0.55f);
     if (label->getScaledContentSize().width > 160.f) {
         label->setScale(160.f / label->getContentSize().width);
@@ -169,14 +172,14 @@ void HackSettingsPopup::addConfigColor3Hex(const std::string& labelText, const s
     });
     m_currentRow->addChild(colorBtn);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setScale(0.55f);
     if (label->getScaledContentSize().width > 120.f) {
         label->setScale(120.f / label->getContentSize().width);
     }
     m_currentRow->addChild(label);
 
-    auto resetBtnSprite = ButtonSprite::create("Reset", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
+    auto resetBtnSprite = RoundButton::create("Reset", 40, 25.f, 0.4f);
     auto resetBtn = CCMenuItemExt::createSpriteExtra(resetBtnSprite, [key, defaultHex, colorSprite](CCMenuItemSpriteExtra*) {
         Config::get().set<std::string>(key, defaultHex);
         cocos2d::ccColor3B defColor = GDH::Utils::hexToColor(defaultHex);
@@ -232,14 +235,14 @@ void HackSettingsPopup::addConfigColor4Hex(const std::string& labelText, const s
     });
     m_currentRow->addChild(colorBtn);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setScale(0.55f);
     if (label->getScaledContentSize().width > 120.f) {
         label->setScale(120.f / label->getContentSize().width);
     }
     m_currentRow->addChild(label);
 
-    auto resetBtnSprite = ButtonSprite::create("Reset", 40, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.4f);
+    auto resetBtnSprite = RoundButton::create("Reset", 40, 25.f, 0.4f);
     auto resetBtn = CCMenuItemExt::createSpriteExtra(resetBtnSprite, [key, defaultHex, colorSprite](CCMenuItemSpriteExtra*) {
         Config::get().set<std::string>(key, defaultHex);
         cocos2d::ccColor4F def4F = GDH::Utils::hexToColor4F(defaultHex);
@@ -259,7 +262,8 @@ void HackSettingsPopup::addConfigColor4Hex(const std::string& labelText, const s
 
 void HackSettingsPopup::addSeparator(float height) {
     m_currentRow = nullptr; 
-    auto node = cocos2d::CCLayerColor::create({104, 104, 191, 80});
+    auto color = GDH::Theme::lighter(GDH::Theme::get().frame);
+    auto node = cocos2d::CCLayerColor::create({color.r, color.g, color.b, 80});
     node->setContentSize({230.f, height});
     m_scrollLayer->m_contentLayer->addChild(node);
 }

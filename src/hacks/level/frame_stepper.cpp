@@ -9,6 +9,8 @@
 #include "../../core/replayEngine.hpp"
 #include "../../interface/imgui/widget_helper.hpp"
 #include "../../core/ringBuffer.hpp"
+#include "../../interface/cocos/theme.hpp"
+#include "../../interface/cocos/ui.hpp"
 #include <imgui-cocos.hpp>
 #include "frame_stepper.hpp"
 #include "../../interface/cocos/hack_settings_popup.hpp"
@@ -260,7 +262,7 @@ class $modify(FrameStepperPlayLayer, PlayLayer) {
         auto director = cocos2d::CCDirector::sharedDirector();
 
         // Back Frame
-        auto back_arrow = cocos2d::CCSprite::create("GDH_arrow.png"_spr);  
+        auto back_arrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);  
         back_arrow->setScale(1.5f);
 
         auto back_arrow_click = geode::cocos::CCMenuItemExt::createSpriteExtra(back_arrow, [](CCMenuItemSpriteExtra* sender) {
@@ -273,7 +275,7 @@ class $modify(FrameStepperPlayLayer, PlayLayer) {
         back_arrow_click->setID("frame_stepper_back_btn"_spr);
 
         // Next Frame
-        auto next_arrow = cocos2d::CCSprite::create("GDH_arrow.png"_spr);  
+        auto next_arrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);  
         next_arrow->setScale(1.5f);
         next_arrow->setFlipX(true);
 
@@ -283,7 +285,7 @@ class $modify(FrameStepperPlayLayer, PlayLayer) {
         next_step_click->setID("frame_stepper_next_btn"_spr);
 
         // Multi-Step Frame
-        auto next_multi_arrow = cocos2d::CCSprite::create("GDH_arrowMulti.png"_spr);  
+        auto next_multi_arrow = GDH::UI::icon("GDH_arrowMulti.png"_spr, GDH::Theme::get().accent);  
         next_multi_arrow->setScale(1.5f);
         next_multi_arrow->setFlipX(true);
 

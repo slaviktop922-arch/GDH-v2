@@ -1,5 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "../hacks_tab.hpp"
+#include "../ui.hpp"
+#include "../theme.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/variables.hpp"
 
@@ -16,21 +18,21 @@ static CCMenu* createSelectorRow(const std::string& text, geode::Function<void()
     row->setContentSize({340.f, 32.f});
     row->setLayout(RowLayout::create()->setAxisAlignment(AxisAlignment::Center)->setCrossAxisAlignment(AxisAlignment::Center)->setGap(8.f));
 
-    auto leftArrow = CCSprite::create("GDH_arrow.png"_spr);
+    auto leftArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
     leftArrow->setScale(0.6f);
     row->addChild(CCMenuItemExt::createSpriteExtra(leftArrow, [onLeft = std::move(onLeft)](auto) mutable { onLeft(); }));
 
     auto labelContainer = CCNode::create();
     labelContainer->setContentSize({140.f, 20.f});
 
-    auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(text);
     label->setScale(0.6f);
     label->setAlignment(geode::Label::Alignment::Center);
     label->setPosition({70.f, 10.f});
     labelContainer->addChild(label);
     row->addChild(labelContainer);
 
-    auto rightArrow = CCSprite::create("GDH_arrow.png"_spr);
+    auto rightArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
     rightArrow->setScale(0.6f);
     rightArrow->setFlipX(true);
     row->addChild(CCMenuItemExt::createSpriteExtra(rightArrow, [onRight = std::move(onRight)](auto) mutable { onRight(); }));
@@ -67,7 +69,7 @@ void refreshVariablesTab(HacksTab* tab) {
         auto row = CCMenu::create();
         row->setContentSize({340.f, 30.f});
 
-        auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
+        auto toggle = GDH::UI::toggler(0.8f, [callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
             callback(!sender->isOn());
         });
         toggle->setPosition({135.f, 15.f});
@@ -93,7 +95,7 @@ void refreshVariablesTab(HacksTab* tab) {
     buttonsMenu->setContentSize({340.f, 25.f});
 
     auto addButton = [buttonsMenu](const char* text, float x, geode::Function<void()> callback) {
-        auto sprite = ButtonSprite::create(text, 80, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 26.f, 0.55f);
+        auto sprite = RoundButton::create(text, 80, 26.f, 0.55f);
         auto button = CCMenuItemExt::createSpriteExtra(sprite, [callback = std::move(callback)](auto) mutable { callback(); });
         button->setPosition({x, 12.5f});
         buttonsMenu->addChild(button);
@@ -124,9 +126,9 @@ void refreshVariablesTab(HacksTab* tab) {
         }
     ));
 
-    auto statusLabel = geode::Label::create(GDH::Variables::getStatus(type), "GoogleSans.fnt"_spr);
+    auto statusLabel = GDH::UI::label(GDH::Variables::getStatus(type));
     statusLabel->setScale(0.45f);
-    statusLabel->setColor({170, 170, 220});
+    statusLabel->setColor(GDH::Theme::mix(GDH::Theme::get().text, GDH::Theme::get().frame, 0.3f));
     content->addChild(statusLabel);
 
     if (type == 0) {
@@ -169,7 +171,7 @@ void refreshVariablesTab(HacksTab* tab) {
             }
             case Type::ReadOnly: {
                 auto text = value == std::floor(value) ? std::to_string(static_cast<long long>(value)) : fmt::format("{:.3f}", value);
-                auto valueLabel = geode::Label::create(text, "GoogleSans.fnt"_spr);
+                auto valueLabel = GDH::UI::label(text);
                 valueLabel->setScale(0.6f);
                 content->addChild(valueLabel);
 

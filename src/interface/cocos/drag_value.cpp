@@ -1,4 +1,6 @@
 #include "drag_value.hpp"
+#include "ui.hpp"
+#include "theme.hpp"
 #include <cmath>
 
 using namespace geode::prelude;
@@ -11,7 +13,9 @@ static float niceCeil(float value, float minStep) {
     float normalized = value / base;
 
     float factor = normalized <= 1.0001f ? 1.f : normalized <= 2.0001f ? 2.f : normalized <= 5.0001f ? 5.f : 10.f;
-    return std::max(minStep, factor * base);
+    float result = factor * base;
+    if (!std::isfinite(result)) return std::max(minStep, value);
+    return std::max(minStep, result);
 }
 
 DragValue* DragValue::create(float width, float value, float min, float max, float step, bool isInt, geode::Function<void(float)> callback) {
@@ -24,8 +28,19 @@ DragValue* DragValue::create(float width, float value, float min, float max, flo
     return nullptr;
 }
 
+DragValue::~DragValue() {
+    m_exiting = true;
+    m_callbackPending = false;
+    detachInput();
+}
+
 bool DragValue::init(float width, float value, float min, float max, float step, bool isInt, geode::Function<void(float)> callback) {
     if (!CCMenu::init()) return false;
+
+    if (std::isnan(min)) min = 0.f;
+    if (std::isnan(max)) max = 0.f;
+    if (min > max) std::swap(min, max);
+    if (!(step > 0.f) || !std::isfinite(step)) step = 0.01f;
 
     m_min = min;
     m_max = max;
@@ -37,25 +52,23 @@ bool DragValue::init(float width, float value, float min, float max, float step,
     ignoreAnchorPointForPosition(false);
     setAnchorPoint({0.5f, 0.5f});
 
-    m_bg = NineSlice::create("GDH_roundBG.png"_spr);
-    m_bg->setColor({71, 71, 131});
+    m_bg = GDH::UI::rect(GDH::Theme::get().frame, getContentSize());
     m_bg->setAnchorPoint({0.f, 0.f});
-    m_bg->setContentSize(getContentSize());
     addChild(m_bg);
 
-    m_left = geode::Label::create("<", "GoogleSans.fnt"_spr);
+    m_left = GDH::UI::label("<");
     m_left->setScale(0.45f);
     m_left->setOpacity(120);
     m_left->setPosition({7.f, 11.f});
     addChild(m_left);
 
-    m_right = geode::Label::create(">", "GoogleSans.fnt"_spr);
+    m_right = GDH::UI::label(">");
     m_right->setScale(0.45f);
     m_right->setOpacity(120);
     m_right->setPosition({width - 7.f, 11.f});
     addChild(m_right);
 
-    m_label = geode::Label::create("", "GoogleSans.fnt"_spr);
+    m_label = GDH::UI::label("");
     m_label->setPosition({width / 2.f, 11.f});
     addChild(m_label);
 
@@ -70,9 +83,11 @@ bool DragValue::init(float width, float value, float min, float max, float step,
     m_input->hideBG();
     m_input->setVisible(false);
     m_input->setEnterCallback([this](std::string const&) {
+        if (m_exiting || !m_input || !m_input->isVisible()) return;
         hideInput(true);
     });
     m_input->setFocusCallback([this](geode::TextInput::FocusState state) {
+        if (m_exiting || !m_input) return;
         if (state == geode::TextInput::FocusState::Unfocused && m_input->isVisible()) {
             hideInput(true);
         }
@@ -84,7 +99,10 @@ bool DragValue::init(float width, float value, float min, float max, float step,
 }
 
 std::string DragValue::valueText() const {
-    return m_isInt ? fmt::format("{}", static_cast<int>(m_value)) : fmt::format("{:.2f}", m_value);
+    if (m_isInt) {
+        return fmt::format("{}", static_cast<long long>(std::llround(static_cast<double>(m_value))));
+    }
+    return fmt::format("{:.2f}", m_value);
 }
 
 void DragValue::setValue(float value) {
@@ -92,22 +110,37 @@ void DragValue::setValue(float value) {
 }
 
 void DragValue::setValueInternal(float value, float quantum) {
+    float step = (m_step > 0.f && std::isfinite(m_step)) ? m_step : 0.01f;
+    if (!(quantum > 0.f) || !std::isfinite(quantum)) quantum = step;
+
+    if (std::isnan(value)) value = m_value;
+
+    float result = value;
     if (m_isInt) {
-        value = std::round(value);
+        result = std::round(result);
     } else {
-        if (quantum <= 0.f) quantum = m_step;
-        value = std::round(value / quantum) * quantum;
-        // kill floating point noise so the stored value matches the label
-        value = std::round(value / m_step) * m_step;
+        float quantized = std::round(result / quantum) * quantum;
+        if (std::isfinite(quantized)) {
+            // kill floating point noise so the stored value matches the label
+            float snapped = std::round(quantized / step) * step;
+            result = std::isfinite(snapped) ? snapped : quantized;
+        }
     }
 
-    m_value = std::clamp(value, m_min, m_max);
+    result = std::clamp(result, m_min, m_max);
+    if (!std::isfinite(result)) {
+        result = std::isfinite(m_value) ? std::clamp(m_value, m_min, m_max) : 0.f;
+    }
+
+    m_value = result;
 
     m_label->setText(valueText());
     m_label->setScale(0.5f);
     float maxWidth = getContentWidth() - 26.f;
-    if (m_label->getScaledContentWidth() > maxWidth)
-        m_label->setScale(0.5f * maxWidth / m_label->getScaledContentWidth());
+    float textWidth = m_label->getScaledContentWidth();
+    if (maxWidth > 0.f && textWidth > maxWidth) {
+        m_label->setScale(0.5f * maxWidth / textWidth);
+    }
 }
 
 float DragValue::computeDragSpeed() const {
@@ -119,18 +152,64 @@ float DragValue::computeDragSpeed() const {
         base = span / (m_isInt ? 2000.f : 1000.f);
     } else {
         // huge or endless range: scale with the current value so it stays controllable
-        base = std::max(std::abs(m_value), m_step * 100.f) * 0.0025f;
+        float magnitude = std::isfinite(m_value) ? std::abs(m_value) : 0.f;
+        base = std::max(magnitude, m_step * 100.f) * 0.0025f;
     }
 
+    if (!std::isfinite(base) || base <= 0.f) base = m_step;
     return niceCeil(base, m_step);
+}
+
+void DragValue::queueCallback() {
+    if (m_exiting || !m_callback || m_callbackPending) return;
+    m_callbackPending = true;
+
+    geode::queueInMainThread([self = geode::Ref<DragValue>(this)]() mutable {
+        if (!self->m_callbackPending) return;
+        self->m_callbackPending = false;
+        if (self->m_callback) {
+            self->m_callback(self->m_value);
+        }
+    });
+}
+
+void DragValue::detachInput() {
+    if (!m_input) return;
+    m_input->setEnterCallback({});
+    m_input->setFocusCallback({});
+    if (m_input->isFocused()) m_input->unfocus();
+}
+
+void DragValue::onEnter() {
+    m_exiting = false;
+    CCMenu::onEnter();
+}
+
+void DragValue::onExit() {
+    m_exiting = true;
+    m_dragging = false;
+    m_hasCenterTap = false;
+    m_callbackPending = false;
+
+    if (m_input && m_input->isVisible()) {
+        m_input->setVisible(false);
+        m_label->setVisible(true);
+        m_left->setVisible(true);
+        m_right->setVisible(true);
+    }
+    if (m_input && m_input->isFocused()) m_input->unfocus();
+
+    CCMenu::onExit();
 }
 
 void DragValue::stepValue(float delta) {
     setValue(m_value + delta);
-    if (m_callback) m_callback(m_value);
+    queueCallback();
 }
 
 void DragValue::showInput() {
+    if (!m_input || m_input->isVisible()) return;
+
     m_label->setVisible(false);
     m_left->setVisible(false);
     m_right->setVisible(false);
@@ -142,13 +221,17 @@ void DragValue::showInput() {
 }
 
 void DragValue::hideInput(bool apply) {
-    if (!m_input->isVisible()) return;
+    if (!m_input || !m_input->isVisible() || m_hidingInput) return;
 
+    m_hidingInput = true;
+
+    bool hasValue = false;
+    float parsedValue = 0.f;
     if (apply) {
         auto parsed = geode::utils::numFromString<float>(m_input->getString());
-        if (parsed) {
-            setValue(parsed.unwrap());
-            if (m_callback) m_callback(m_value);
+        if (parsed && std::isfinite(parsed.unwrap())) {
+            parsedValue = parsed.unwrap();
+            hasValue = true;
         }
     }
 
@@ -157,6 +240,13 @@ void DragValue::hideInput(bool apply) {
     m_left->setVisible(true);
     m_right->setVisible(true);
     if (m_input->isFocused()) m_input->unfocus();
+
+    m_hidingInput = false;
+
+    if (hasValue) {
+        setValue(parsedValue);
+        queueCallback();
+    }
 }
 
 bool DragValue::ccTouchBegan(CCTouch* touch, CCEvent*) {
@@ -171,7 +261,7 @@ bool DragValue::ccTouchBegan(CCTouch* touch, CCEvent*) {
 
     m_dragging = false;
     m_startX = pos.x;
-    m_bg->setColor({91, 91, 161});
+    m_bg->setColor(GDH::Theme::lighter(GDH::Theme::get().frame));
     return true;
 }
 
@@ -192,13 +282,13 @@ void DragValue::ccTouchMoved(CCTouch* touch, CCEvent*) {
 }
 
 void DragValue::finishTouch(CCTouch* touch, bool applyTap) {
-    m_bg->setColor({71, 71, 131});
+    m_bg->setColor(GDH::Theme::get().frame);
 
     bool dragged = m_dragging;
     m_dragging = false;
     if (dragged) {
         m_hasCenterTap = false;
-        if (m_callback) m_callback(m_value);
+        queueCallback();
         return;
     }
     if (!applyTap) return;

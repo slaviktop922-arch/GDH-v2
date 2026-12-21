@@ -2,6 +2,8 @@
 #include "utils.hpp"
 #include "keybinds.hpp"
 #include "config.hpp"
+#include "../interface/cocos/theme.hpp"
+#include "../interface/cocos/ui.hpp"
 
 using namespace GDH;
 
@@ -9,26 +11,21 @@ FLAlertLayer* GDH::MaterialLayer(FLAlertLayer* falert) {
     if (falert == nullptr) return nullptr;
 
     if (auto* sprite9 = falert->m_mainLayer->getChildByType<cocos2d::extension::CCScale9Sprite>(0)) {
-        auto* frame = cocos2d::CCSpriteFrame::create("GDH_square.png"_spr, {0, 0, 0, 0});
-        auto size = sprite9->getContentSize();
-        sprite9->setSpriteFrame(frame);
-        sprite9->setContentSize(size);
+        GDH::UI::drawWindowBg(sprite9);
     }
 
     if (auto* label = falert->m_mainLayer->getChildByType<cocos2d::CCLabelBMFont>(0)) {
         label->setFntFile("GoogleSans.fnt"_spr);
-        label->setColor({255, 188, 29});
+        label->setColor(GDH::Theme::get().accent);
     }
 
     if (falert->m_button1 != nullptr) {
-        falert->m_button1->updateBGImage("GDH_button_01.png"_spr);
-        falert->m_button1->m_label->setColor(ccColor3B({255, 255, 255}));
+        GDH::UI::drawButtonBg(falert->m_button1);
         falert->m_button1->m_label->setFntFile("GoogleSans.fnt"_spr);
     }
 
     if (falert->m_button2 != nullptr) {
-        falert->m_button2->updateBGImage("GDH_button_01.png"_spr);
-        falert->m_button2->m_label->setColor(ccColor3B({255, 255, 255}));
+        GDH::UI::drawButtonBg(falert->m_button2);
         falert->m_button2->m_label->setFntFile("GoogleSans.fnt"_spr);
     }
 

@@ -1,7 +1,9 @@
 #include "hacks_tab.hpp"
 #include "../../core/gui.hpp"
 #include "../../core/config.hpp"
+#include "theme.hpp"
 #include "hack_settings_popup.hpp"
+#include "ui.hpp"
 
 HacksTab* HacksTab::create() {
     auto ret = new HacksTab();
@@ -36,7 +38,7 @@ void HacksTab::addToggle(GDH::Hack& hck) {
     hackNode->setContentSize({columnWidth, 30.f});
     hackNode->setAnchorPoint({0, 0.5f});
 
-    auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [&gui, ID](CCMenuItemToggler* sender) {
+    auto toggle = GDH::UI::toggler(0.8f, [&gui, ID](CCMenuItemToggler* sender) {
         auto* hack = gui.findHackByIDGlobal(ID);
         hack->toggle();
     });
@@ -51,7 +53,7 @@ void HacksTab::addToggle(GDH::Hack& hck) {
     hackNode->addChild(toggle);
 
     std::string name = hck.getName();
-    auto label = geode::Label::create(name, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(name);
     label->setAnchorPoint({0.f, 0.5f});
     label->setScale(0.65f); 
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});
@@ -66,7 +68,7 @@ void HacksTab::addToggle(GDH::Hack& hck) {
 
     float iconXOffset = label->getPositionX() + label->getScaledContentWidth() + 13.f;
     if (hck.avaibleCustomWindowCocos()) {
-        auto customSettingsBtn = CCSprite::create("GDH_settingsBtn.png"_spr);
+        auto customSettingsBtn = GDH::UI::iconButton("GDH_settingsBtn.png"_spr, "GDH_settingsGlyph.png"_spr);
         customSettingsBtn->setScale(0.45f);
 
         auto customSettingsBtnClick = CCMenuItemExt::createSpriteExtra(customSettingsBtn, [&hck](CCMenuItemSpriteExtra* sender) {
@@ -82,7 +84,7 @@ void HacksTab::addToggle(GDH::Hack& hck) {
 
     std::string desc = hck.getDesc();
     if (!desc.empty()) {
-        auto descSprite = CCSprite::create("GDH_infoIcon.png"_spr);
+        auto descSprite = GDH::UI::iconButton("GDH_infoIcon.png"_spr, "GDH_infoGlyph.png"_spr);
         descSprite->setScale(0.5f);
         auto descClick = CCMenuItemExt::createSpriteExtra(descSprite, [name, desc](CCMenuItemSpriteExtra* sender) {
             GDH::MaterialLayer(FLAlertLayer::create(name.c_str(), desc.c_str(), "OK"))->show();
@@ -133,7 +135,8 @@ void HacksTab::addPadding(float height) {
 
 void HacksTab::addSeparator(float height) {
     m_currentRow = nullptr; 
-    auto node = cocos2d::CCLayerColor::create({104, 104, 191, 80});
+    auto color = GDH::Theme::lighter(GDH::Theme::get().frame);
+    auto node = cocos2d::CCLayerColor::create({color.r, color.g, color.b, 80});
     node->setContentSize({335.f, height});
     m_scrollLayer->m_contentLayer->addChild(node);
 }
@@ -160,7 +163,7 @@ void HacksTab::addHackToggle(const std::string& labelText, const std::string& ke
     node->setContentSize({columnWidth, 30.f});
     node->setAnchorPoint({0, 0.5f});
     
-    auto toggle = CCMenuItemExt::createTogglerWithFilename("GDH_togglerOn.png"_spr, "GDH_togglerOff.png"_spr, 0.8f, [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
+    auto toggle = GDH::UI::toggler(0.8f, [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
         auto& gui = GDH::Gui::get();
         auto* hack = gui.findHackByIDGlobal(key);
         if (hack != nullptr)
@@ -174,7 +177,7 @@ void HacksTab::addHackToggle(const std::string& labelText, const std::string& ke
     toggle->toggle(config.get<bool>(key, defaultValue));
     node->addChild(toggle);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setAnchorPoint({0.f, 0.5f});
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});
     label->setLimitLabelWidth(columnWidth - label->getPositionX() - 30.f, 0.65f, 0.15f);
@@ -198,23 +201,18 @@ void HacksTab::addConfigToggle(
     node->setContentSize({columnWidth, 30.f});
     node->setAnchorPoint({0, 0.5f});
     
-    auto toggle = CCMenuItemExt::createTogglerWithFilename(
-        "GDH_togglerOn.png"_spr, 
-        "GDH_togglerOff.png"_spr, 
-        0.8f, 
-        [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
-            bool newValue = !sender->isOn();
-            Config::get().set<bool>(key, newValue);
-            if (callback) {
-                callback(newValue);
-            }
+    auto toggle = GDH::UI::toggler(0.8f, [key, callback = std::move(callback)](CCMenuItemToggler* sender) mutable {
+        bool newValue = !sender->isOn();
+        Config::get().set<bool>(key, newValue);
+        if (callback) {
+            callback(newValue);
         }
-    );
+    });
     toggle->setPosition({25.f, 15.f});
     toggle->toggle(config.get<bool>(key, defaultValue));
     node->addChild(toggle);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setAnchorPoint({0.f, 0.5f});
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});
     label->setLimitLabelWidth(columnWidth - label->getPositionX() - 30.f, 0.65f, 0.15f);
@@ -239,7 +237,7 @@ DragValue* HacksTab::addConfigIntInput(const std::string& labelText, const std::
     drag->setPosition({30.f, 15.f});
     node->addChild(drag);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setAnchorPoint({0.f, 0.5f});
     label->setScale(0.55f);
     label->setPosition({60.f, 15.f});
@@ -265,7 +263,7 @@ DragValue* HacksTab::addConfigFloatInput(const std::string& labelText, const std
     drag->setPosition({30.f, 15.f});
     node->addChild(drag);
 
-    auto label = geode::Label::create(labelText, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(labelText);
     label->setAnchorPoint({0.f, 0.5f});
     label->setScale(0.55f);
     label->setPosition({60.f, 15.f});
@@ -278,7 +276,7 @@ DragValue* HacksTab::addConfigFloatInput(const std::string& labelText, const std
 }
 
 void HacksTab::addText(const std::string& text, float scale) {
-    auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(text);
     label->setScale(scale);
 
     prepareNewRow();
@@ -304,7 +302,7 @@ void HacksTab::addConfigButton(const std::string& labelText, geode::Function<voi
             node->setContentSize({columnWidth, 30.f});
             node->setAnchorPoint({0, 0.5f});
 
-            auto btnSprite = ButtonSprite::create(text.c_str(), 140, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.6f);
+            auto btnSprite = RoundButton::create(text.c_str(), 140, 25.f, 0.6f);
             auto btnClick = CCMenuItemExt::createSpriteExtra(btnSprite, [cb = std::move(cb)](CCMenuItemSpriteExtra* sender) mutable {
                 if (cb) cb();
             });
@@ -321,7 +319,7 @@ void HacksTab::addConfigButton(const std::string& labelText, geode::Function<voi
         node->setContentSize({columnWidth * 2, 30.f});
         node->setAnchorPoint({0, 0.5f});
 
-        auto btnSprite = ButtonSprite::create(labelText.c_str(), 315, true, "GoogleSans.fnt"_spr, "GDH_button_01.png"_spr, 25.f, 0.6f);
+        auto btnSprite = RoundButton::create(labelText.c_str(), 315, 25.f, 0.6f);
         auto btnClick = CCMenuItemExt::createSpriteExtra(btnSprite, [callback = std::move(callback)](CCMenuItemSpriteExtra* sender) mutable {
             if (callback) callback();
         });
@@ -341,7 +339,7 @@ void HacksTab::addConfigButton(const std::string& labelText, geode::Function<voi
 }
 
 geode::Label* HacksTab::AddTextToToggle(const char *str, CCMenuItemToggler* toggler, float x_space) {
-    auto label = geode::Label::create(str, "GoogleSans.fnt"_spr);
+    auto label = GDH::UI::label(str);
     label->setAnchorPoint({0.f, 0.5f});
     label->setPosition({toggler->getPositionX() + x_space, toggler->getPositionY()});
     label->setScale(0.65f);

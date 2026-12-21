@@ -2,15 +2,18 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include "../hacks_tab.hpp"
+#include "../overlay_button.hpp"
+#include "../ui.hpp"
 #include "../../../core/gui.hpp"
 #include "../../../core/config.hpp"
+#include "../theme.hpp"
 
 using namespace geode::prelude;
 
 class HackShortcutButton : public CCMenu {
     std::string m_id;
-    NineSlice* m_bgOn = nullptr;
-    NineSlice* m_bgOff = nullptr;
+    CCNodeRGBA* m_bgOn = nullptr;
+    CCNodeRGBA* m_bgOff = nullptr;
     geode::Label* m_label = nullptr;
 
     CCPoint m_target;
@@ -33,17 +36,16 @@ class HackShortcutButton : public CCMenu {
         ignoreAnchorPointForPosition(false);
         setAnchorPoint({0.5f, 0.5f});
 
-        auto makeBg = [this](const char* file) {
-            auto* bg = NineSlice::create(file);
-            bg->setAnchorPoint({0.f, 0.f});
-            bg->setContentSize(getContentSize());
-            addChild(bg);
-            return bg;
-        };
-        m_bgOff = makeBg("GDH_button_01.png"_spr);
-        m_bgOn = makeBg("GDH_button_02.png"_spr);
+        auto& theme = GDH::Theme::get();
+        m_bgOff = GDH::UI::outlinedRect(theme.frame, theme.accent, getContentSize());
+        m_bgOff->setAnchorPoint({0.f, 0.f});
+        addChild(m_bgOff);
 
-        m_label = geode::Label::create(hack.getName(), "GoogleSans.fnt"_spr);
+        m_bgOn = GDH::UI::rect(theme.accent, getContentSize());
+        m_bgOn->setAnchorPoint({0.f, 0.f});
+        addChild(m_bgOn);
+
+        m_label = GDH::UI::label(hack.getName());
         m_label->setPosition({getContentWidth() / 2.f, getContentHeight() / 2.f});
         m_label->setScale(0.5f);
         float maxWidth = getContentWidth() - 10.f;
@@ -85,7 +87,7 @@ class HackShortcutButton : public CCMenu {
     void updateStyle() {
         m_bgOn->setVisible(m_active);
         m_bgOff->setVisible(!m_active);
-        m_label->setColor(m_active ? ccColor3B{33, 33, 78} : ccColor3B{255, 255, 255});
+        m_label->setColor(m_active ? GDH::Theme::get().accentText : GDH::Theme::get().text);
     }
 
     void finishTouch() {
@@ -197,7 +199,9 @@ public:
     }
 };
 
-static void refreshShortcutButtons() {
+void refreshOverlayShortcutButtons() {
+    if (OverlayButton::instance) OverlayButton::instance->applyTheme();
+
     auto overlay = OverlayManager::get();
     if (!overlay) return;
 
@@ -225,7 +229,7 @@ static void refreshShortcutButtons() {
 class $modify(ShortcutButtonsMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
-        refreshShortcutButtons();
+        refreshOverlayShortcutButtons();
         return true;
     }
 };
@@ -266,7 +270,7 @@ $execute {
                     config.erase(fmt::format("overlay_buttons::{}::y", hack.getID()));
                 }
             }
-            refreshShortcutButtons();
+            refreshOverlayShortcutButtons();
         });
 
         tab->addSeparator();
@@ -283,7 +287,7 @@ $execute {
             tab->addText(name, 0.55f);
             for (auto& hack : window.getHacks()) {
                 tab->addConfigToggle(hack.getName(), "overlay_buttons::" + hack.getID(), false, [](bool) {
-                    refreshShortcutButtons();
+                    refreshOverlayShortcutButtons();
                 });
             }
         }
