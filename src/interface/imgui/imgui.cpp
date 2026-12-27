@@ -1,4 +1,3 @@
-#ifdef GEODE_IS_DESKTOP
 #include "imgui.h"
 #include <Geode/Geode.hpp>
 #include <imgui-cocos.hpp>
@@ -11,8 +10,6 @@
 #include "font.hpp"
 
 #include <Geode/modify/MenuLayer.hpp>
-#include <Geode/modify/CCEGLView.hpp>
-#include <Geode/modify/CCKeyboardDispatcher.hpp>
 
 using namespace geode::prelude;
 
@@ -25,6 +22,7 @@ using namespace geode::prelude;
 #include "../../core/recorder/recorder.hpp"
 
 #include "windows/replayEngine.hpp"
+#include "../cocos/hacks_layer.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -183,6 +181,13 @@ void SettingsRender() {
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::InputTextWithHint("##Search", "Search:", &g_search_text);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+
+    if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
+        ToggleUI();
+        geode::queueInMainThread([] {
+            if (!HacksLayer::isOpened()) HacksLayer::get()->show();
+        });
+    }
     
     int duration = config.get<int>("gui::anim_durr", 100);
     if (ImGuiH::DragInt("##gui_anim_durr", &duration, 50.f, 0, 500, "Duration Anim: %dms")) {
@@ -722,6 +727,11 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                 ToggleUI();
             }).leak();
 
+            geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-pc-view").listen([](auto button) {
+                if (button != "open") return;
+                if (!g_show) ToggleUI();
+            }).leak();
+
             auto mod = geode::Mod::get();
             
             ImGuiCocos::get().setForceLegacy(mod->getSettingValue<bool>("legacy-render"));
@@ -749,4 +759,3 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
     }
 };
 
-#endif
