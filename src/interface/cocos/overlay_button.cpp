@@ -1,6 +1,9 @@
 #include "overlay_button.hpp"
 #include "../../core/config.hpp"
 #include "theme.hpp"
+#ifdef GEODE_IS_ANDROID
+#include "../imgui/imgui.hpp"
+#endif
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/GameManager.hpp>
 
@@ -176,6 +179,12 @@ class $modify(CocosInitMenuLayer, MenuLayer) {
             auto button = OverlayButton::get();
             button->setID("gdh.toggle.ui"_spr);
             button->setCallback([]() {
+#ifdef GEODE_IS_ANDROID
+                if (Config::get().get<bool>("gui::pc_view", false)) {
+                    GDH::ImGuiView::toggle();
+                    return;
+                }
+#endif
                 HacksLayer::isOpened() ? HacksLayer::get()->onClose(nullptr) : HacksLayer::get()->show();
             });
             OverlayManager::get()->addChild(button);

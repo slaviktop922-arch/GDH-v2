@@ -119,6 +119,10 @@ namespace GDH::ImGuiView {
         config.save(getFileDataPath());
         if (!g_show && !g_isAnimating) ToggleUI();
     }
+
+    void toggle() {
+        ToggleUI();
+    }
 }
 
 void animateAlpha()
@@ -210,12 +214,18 @@ void SettingsRender() {
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 
 #ifdef GEODE_IS_ANDROID
-    if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
-        (void)config.get<bool>("gui::pc_view", false);
+    ImGui::TextUnformatted("Interface Mode");
+    bool pc_view = config.get<bool>("gui::pc_view", false);
+    if (ImGui::RadioButton("Mobile UI", !pc_view)) {
         config.set<bool>("gui::pc_view", false);
         config.save(getFileDataPath());
         g_openMobileAfterClose = true;
         ToggleUI();
+    }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("PC UI", pc_view)) {
+        config.set<bool>("gui::pc_view", true);
+        config.save(getFileDataPath());
     }
 #endif
     
@@ -595,6 +605,36 @@ void notifyUpdate() {
     }
 }
 
+void RenderCloseButton(const ImGuiIO& io) {
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 54.f, 10.f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(44.f, 44.f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(3.f, 3.f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.13f, 0.12f, 0.20f, 0.96f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.34f, 0.18f, 0.35f, 1.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.48f, 0.25f, 0.48f, 1.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.58f, 0.31f, 0.55f, 1.f));
+
+    constexpr ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoTitleBar |
+        ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoFocusOnAppearing;
+
+    if (ImGui::Begin("##GDHCloseControl", nullptr, flags)) {
+        if (ImGui::Button("X", ImGui::GetContentRegionAvail())) {
+            ToggleUI();
+        }
+    }
+    ImGui::End();
+
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar(2);
+}
+
 void RenderMain() {
     auto& gui = GDH::Gui::get();
     auto& windows = gui.getWindows();
@@ -739,6 +779,9 @@ void RenderMain() {
         layoutManager.startCollecting();
         g_inited = true;
     }
+
+    // Keep the close control above all PC View panels and outside layout measurement.
+    RenderCloseButton(io);
 }
 
 class $modify(ImGuiInitMenuLayer, MenuLayer) {
@@ -753,16 +796,6 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                     ToggleUI();
                 }, true
             );
-
-            geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-menu").listen([](auto button) {
-                if (button != "open") return;
-                ToggleUI();
-            }).leak();
-
-            geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-pc-view").listen([](auto button) {
-                if (button != "open") return;
-                GDH::ImGuiView::open();
-            }).leak();
 
             auto mod = geode::Mod::get();
             

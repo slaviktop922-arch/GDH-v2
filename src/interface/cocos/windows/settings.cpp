@@ -43,10 +43,23 @@ $execute {
         tab->prepareNewRow();
 
 #ifdef GEODE_IS_ANDROID
-        tab->addConfigButton("Switch to PC View", []() {
-            if (HacksLayer::isOpened()) HacksLayer::get()->onClose(nullptr);
-            GDH::ImGuiView::open();
-        });
+        // A persistent two-option selector replaces the one-way "open PC view" action.
+        bool pcView = config.get<bool>("gui::pc_view", false);
+        tab->addText("Interface Mode", 0.55f);
+        tab->addConfigButton(
+            pcView ? "Mobile UI" : "Mobile UI ✓",
+            []() {
+                Config::get().set<bool>("gui::pc_view", false);
+                Config::get().save(getFileDataPath());
+            },
+            pcView ? "PC UI ✓" : "PC UI",
+            []() {
+                Config::get().set<bool>("gui::pc_view", true);
+                Config::get().save(getFileDataPath());
+                if (HacksLayer::isOpened()) HacksLayer::get()->onClose(nullptr);
+                GDH::ImGuiView::open();
+            }
+        );
 
         tab->addSeparator();
         tab->prepareNewRow();
