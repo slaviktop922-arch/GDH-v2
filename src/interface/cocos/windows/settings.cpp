@@ -7,6 +7,7 @@
 #include "../hacks_layer.hpp"
 #include "../eleonora_popup.hpp"
 #include "../theme_editor.hpp"
+#include "../../imgui/imgui.hpp"
 
 $execute {
     auto& gui = GDH::Gui::get();
@@ -35,6 +36,14 @@ $execute {
             }
         });
         tab->addText("*hides the icon while enabled (swipe down to up)", 0.45f);
+
+        tab->addSeparator();
+        tab->prepareNewRow();
+
+        tab->addConfigButton("Switch to PC View", []() {
+            if (HacksLayer::isOpened()) HacksLayer::get()->onClose(nullptr);
+            GDH::ImGuiView::open();
+        });
 
         tab->addSeparator();
         tab->prepareNewRow();
