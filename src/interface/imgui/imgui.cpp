@@ -1,3 +1,4 @@
+#if defined(GEODE_IS_DESKTOP) || defined(GEODE_IS_ANDROID)
 #include "imgui.h"
 #include <Geode/Geode.hpp>
 #include <imgui-cocos.hpp>
@@ -134,7 +135,7 @@ void animateAlpha()
             g_show = false;
             onClose();
 
-#ifdef GEODE_IS_MOBILE
+#ifdef GEODE_IS_ANDROID
             if (g_openMobileAfterClose) {
                 g_openMobileAfterClose = false;
                 if (!HacksLayer::isOpened()) HacksLayer::get()->show();
@@ -780,3 +781,5 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
     }
 };
 
+
+#endif // GEODE_IS_DESKTOP || GEODE_IS_ANDROID
