@@ -1,4 +1,4 @@
-#ifdef GEODE_IS_DESKTOP
+#if defined(GEODE_IS_DESKTOP) || defined(GEODE_IS_ANDROID)
 #include "imgui.h"
 #include <Geode/Geode.hpp>
 #include <imgui-cocos.hpp>
@@ -11,8 +11,6 @@
 #include "font.hpp"
 
 #include <Geode/modify/MenuLayer.hpp>
-#include <Geode/modify/CCEGLView.hpp>
-#include <Geode/modify/CCKeyboardDispatcher.hpp>
 
 using namespace geode::prelude;
 
@@ -25,6 +23,9 @@ using namespace geode::prelude;
 #include "../../core/recorder/recorder.hpp"
 
 #include "windows/replayEngine.hpp"
+#ifdef GEODE_IS_ANDROID
+#include "../cocos/hacks_layer.hpp"
+#endif
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -39,6 +40,9 @@ static bool g_openRipPopup = false;
 static bool g_resetLayoutCalled = false;
 static bool g_hardRecalculation = false;
 static bool g_reopenAfterRecalc = false;
+#ifdef GEODE_IS_ANDROID
+static bool g_openMobileAfterClose = false;
+#endif
 
 static bool g_isAnimating = false;
 static bool g_isFadingIn = false;
@@ -70,7 +74,9 @@ static std::vector<GDH::Layout::WindowInfo> g_fixedWindowSizes = {
 };
 
 void onOpen() {
+#ifdef GEODE_IS_DESKTOP
     GDH::Utils::updateCursorState(g_show);
+#endif
 
     auto& config = Config::get();
     if (config.get<bool>("ui.need_update", false) && config.get<bool>("ui.notify_updates", true)) {
@@ -80,7 +86,9 @@ void onOpen() {
 }
 
 void onClose() {
+#ifdef GEODE_IS_DESKTOP
     GDH::Utils::updateCursorState(g_show);
+#endif
     Config::get().save(getFileDataPath());
     GDH::Labels::Manager::get().save();
     GDH::Keybinds::get().save();
@@ -100,6 +108,16 @@ void ToggleUI()
     if (g_isFadingIn) {
         g_show = true;
         onOpen();
+    }
+}
+
+namespace GDH::ImGuiView {
+    void open() {
+        auto& config = Config::get();
+        (void)config.get<bool>("gui::pc_view", false); // Load existing settings before persisting the mode.
+        config.set<bool>("gui::pc_view", true);
+        config.save(getFileDataPath());
+        if (!g_show && !g_isAnimating) ToggleUI();
     }
 }
 
@@ -124,6 +142,13 @@ void animateAlpha()
         {
             g_show = false;
             onClose();
+
+#ifdef GEODE_IS_ANDROID
+            if (g_openMobileAfterClose) {
+                g_openMobileAfterClose = false;
+                if (!HacksLayer::isOpened()) HacksLayer::get()->show();
+            }
+#endif
 
             if (g_reopenAfterRecalc || g_reopenAfterTheme) {
                 if (g_reopenAfterRecalc) {
@@ -183,6 +208,16 @@ void SettingsRender() {
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::InputTextWithHint("##Search", "Search:", &g_search_text);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+
+#ifdef GEODE_IS_ANDROID
+    if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
+        (void)config.get<bool>("gui::pc_view", false);
+        config.set<bool>("gui::pc_view", false);
+        config.save(getFileDataPath());
+        g_openMobileAfterClose = true;
+        ToggleUI();
+    }
+#endif
     
     int duration = config.get<int>("gui::anim_durr", 100);
     if (ImGuiH::DragInt("##gui_anim_durr", &duration, 50.f, 0, 500, "Duration Anim: %dms")) {
@@ -570,6 +605,7 @@ void RenderMain() {
     
     animateAlpha();
 
+#ifdef GEODE_IS_DESKTOP
     if (config.get<bool>("re::show_editor", false)) {
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 1.f);
 
@@ -590,6 +626,7 @@ void RenderMain() {
         ImGui::End();
         ImGui::PopStyleVar();
     }
+#endif
 
     ImGuiH::RenderPopups();
     if (GDH::Recorder::get().isRecording()) RenderRecordingBadge();
@@ -722,6 +759,11 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                 ToggleUI();
             }).leak();
 
+            geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-pc-view").listen([](auto button) {
+                if (button != "open") return;
+                GDH::ImGuiView::open();
+            }).leak();
+
             auto mod = geode::Mod::get();
             
             ImGuiCocos::get().setForceLegacy(mod->getSettingValue<bool>("legacy-render"));
@@ -735,6 +777,13 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                 ImGuiH::ProccessOriginalTheme(true);
                 ImGuiH::ApplyNativeGuiColors();
                 ImGuiH::ApplyStyle(1.f);
+
+#ifdef GEODE_IS_ANDROID
+                // Make the desktop-style windows practical to operate with fingers.
+                io.ConfigWindowsMoveFromTitleBarOnly = true;
+                io.ConfigWindowsResizeFromEdges = false;
+                ImGui::GetStyle().TouchExtraPadding = ImVec2(6.f, 6.f);
+#endif
                 
                 // applying custom theme (if it exists)
                 ImGuiH::LoadTheme();
@@ -743,10 +792,17 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
             }).draw([] {
                 RenderMain();
             });
+
+#ifdef GEODE_IS_ANDROID
+            if (Config::get().get<bool>("gui::pc_view", false)) {
+                GDH::ImGuiView::open();
+            }
+#endif
         }
 
 		return true;
     }
 };
 
-#endif
+
+#endif // GEODE_IS_DESKTOP || GEODE_IS_ANDROID

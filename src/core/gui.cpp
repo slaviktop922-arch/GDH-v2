@@ -205,7 +205,7 @@ class $modify(LateHacksInitMenuLayer, MenuLayer) {
 
             geode::log::debug("total loaded: {} hacks", totalHacks);
 
-            #ifdef GEODE_IS_DESKTOP
+            #if defined(GEODE_IS_DESKTOP) || defined(GEODE_IS_ANDROID)
             auto& kb = GDH::Keybinds::get();
             kb.init();
             #endif

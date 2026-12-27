@@ -1,0 +1,60 @@
+name: Android PC View build
+
+concurrency:
+  group: android-pc-view-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - feature/android-pc-view
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Android ARMv7
+            preset: android32
+          - name: Android ARM64
+            preset: android64
+    container:
+      image: ghcr.io/geode-sdk/geode:android-6.2.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Android dependencies
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y p7zip-full || apt-get install -y 7zip
+          apt-get install -y curl
+          mkdir -p .cache/ffmpeg libs
+          if [ ! -f .cache/ffmpeg/ffmpeg.7z ]; then
+            curl -fL --retry 3 -o .cache/ffmpeg/ffmpeg.7z https://gitlab.com/tobyadd/ffmpeg-android-x264-dev/-/releases/build/downloads/ffmpeg.7z
+          fi
+          $(command -v 7z || command -v 7zz) x .cache/ffmpeg/ffmpeg.7z -olibs -y
+
+      - name: Build
+        shell: bash
+        run: |
+          build ${{ matrix.preset }}
+
+      - name: Collect package
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          find build* -type f -name "*.geode" -exec cp {} artifacts/ \;
+          test -n "$(find artifacts -maxdepth 1 -type f -name '*.geode' -print -quit)"
+
+      - name: Upload Android package
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDH-${{ matrix.preset }}
+          path: artifacts/*.geode
+          if-no-files-found: error
