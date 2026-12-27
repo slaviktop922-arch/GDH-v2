@@ -38,6 +38,12 @@
 			"default": false,
 			"requires-restart": true
 		},
+		"open-pc-view": {
+			"name": "Open PC View (Android)",
+			"description": "Opens the desktop-style GDH interface on Android",
+			"type": "button",
+			"buttons": { "open": "Open PC View" }
+		},
 		"open-menu": {
 			"type": "button",
 			"name": "Open GDH Menu",
