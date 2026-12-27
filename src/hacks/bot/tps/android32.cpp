@@ -77,7 +77,7 @@ class $modify(TPSGJBaseGameLayer, GJBaseGameLayer) {
     }
 };
 
-class $modify(TPSPlayLayer, PlayLayer) {
+class $modify(TPSResetPlayLayer, PlayLayer) {
     void resetLevel() override {
         left_over = 0;
         PlayLayer::resetLevel();
