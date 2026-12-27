@@ -37,6 +37,7 @@ static bool g_openRipPopup = false;
 static bool g_resetLayoutCalled = false;
 static bool g_hardRecalculation = false;
 static bool g_reopenAfterRecalc = false;
+static bool g_openMobileAfterClose = false;
 
 static bool g_isAnimating = false;
 static bool g_isFadingIn = false;
@@ -68,7 +69,9 @@ static std::vector<GDH::Layout::WindowInfo> g_fixedWindowSizes = {
 };
 
 void onOpen() {
+#ifdef GEODE_IS_DESKTOP
     GDH::Utils::updateCursorState(g_show);
+#endif
 
     auto& config = Config::get();
     if (config.get<bool>("ui.need_update", false) && config.get<bool>("ui.notify_updates", true)) {
@@ -78,7 +81,9 @@ void onOpen() {
 }
 
 void onClose() {
+#ifdef GEODE_IS_DESKTOP
     GDH::Utils::updateCursorState(g_show);
+#endif
     Config::get().save(getFileDataPath());
     GDH::Labels::Manager::get().save();
     GDH::Keybinds::get().save();
@@ -128,6 +133,13 @@ void animateAlpha()
         {
             g_show = false;
             onClose();
+
+#ifdef GEODE_IS_MOBILE
+            if (g_openMobileAfterClose) {
+                g_openMobileAfterClose = false;
+                if (!HacksLayer::isOpened()) HacksLayer::get()->show();
+            }
+#endif
 
             if (g_reopenAfterRecalc || g_reopenAfterTheme) {
                 if (g_reopenAfterRecalc) {
@@ -190,10 +202,8 @@ void SettingsRender() {
 
 #ifdef GEODE_IS_MOBILE
     if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
+        g_openMobileAfterClose = true;
         ToggleUI();
-        geode::queueInMainThread([] {
-            if (!HacksLayer::isOpened()) HacksLayer::get()->show();
-        });
     }
 #endif
     
