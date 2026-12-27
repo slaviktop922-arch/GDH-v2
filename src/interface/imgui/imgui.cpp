@@ -767,6 +767,13 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                 ImGuiH::ProccessOriginalTheme(true);
                 ImGuiH::ApplyNativeGuiColors();
                 ImGuiH::ApplyStyle(1.f);
+
+#ifdef GEODE_IS_ANDROID
+                // Make the desktop-style windows practical to operate with fingers.
+                io.ConfigWindowsMoveFromTitleBarOnly = true;
+                io.ConfigWindowsResizeFromEdges = false;
+                ImGui::GetStyle().TouchExtraPadding = ImVec2(6.f, 6.f);
+#endif
                 
                 // applying custom theme (if it exists)
                 ImGuiH::LoadTheme();
