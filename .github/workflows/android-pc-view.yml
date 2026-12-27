@@ -1,60 +1,68 @@
-name: Android PC View build
+name: Multi-platform GDH build
 
 concurrency:
-  group: android-pc-view-${{ github.ref }}
+  group: gdh-multiplatform-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   push:
     branches:
-      - feature/android-pc-view
+      - main
   workflow_dispatch:
 
 jobs:
-  android:
+  build:
     name: Build ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Android ARMv7
-            preset: android32
+            os: ubuntu-latest
+            target: Android32
           - name: Android ARM64
-            preset: android64
-    container:
-      image: ghcr.io/geode-sdk/geode:android-6.2.0
+            os: ubuntu-latest
+            target: Android64
+          - name: Windows x64
+            os: windows-latest
+            target: Win64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Android dependencies
+      - name: Prepare Android FFmpeg dependencies
+        if: startsWith(matrix.target, 'Android')
         shell: bash
         run: |
-          apt-get update
-          apt-get install -y p7zip-full || apt-get install -y 7zip
-          apt-get install -y curl
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
           mkdir -p .cache/ffmpeg libs
-          if [ ! -f .cache/ffmpeg/ffmpeg.7z ]; then
-            curl -fL --retry 3 -o .cache/ffmpeg/ffmpeg.7z https://gitlab.com/tobyadd/ffmpeg-android-x264-dev/-/releases/build/downloads/ffmpeg.7z
-          fi
-          $(command -v 7z || command -v 7zz) x .cache/ffmpeg/ffmpeg.7z -olibs -y
+          curl -fL --retry 3 -o .cache/ffmpeg/ffmpeg.7z https://gitlab.com/tobyadd/ffmpeg-android-x264-dev/-/releases/build/downloads/ffmpeg.7z
+          7z x .cache/ffmpeg/ffmpeg.7z -olibs -y
 
-      - name: Build
-        shell: bash
-        run: |
-          build ${{ matrix.preset }}
+      - name: Build Geode mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          target: ${{ matrix.target }}
+          combine: true
 
-      - name: Collect package
-        shell: bash
-        run: |
-          mkdir -p artifacts
-          find build* -type f -name "*.geode" -exec cp {} artifacts/ \;
-          test -n "$(find artifacts -maxdepth 1 -type f -name '*.geode' -print -quit)"
+  package:
+    name: Combine all platforms
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Combine Android and Windows packages
+        id: combine
+        uses: geode-sdk/build-geode-mod/combine@main
+        with:
+          delete-artifacts: false
 
-      - name: Upload Android package
+      - name: Upload universal GDH package
         uses: actions/upload-artifact@v4
         with:
-          name: GDH-${{ matrix.preset }}
-          path: artifacts/*.geode
+          name: GDH-Universal-Android-Windows
+          path: ${{ steps.combine.outputs.build-output }}/*.geode
           if-no-files-found: error
+          retention-days: 30
