@@ -23,7 +23,9 @@ using namespace geode::prelude;
 #include "../../core/recorder/recorder.hpp"
 
 #include "windows/replayEngine.hpp"
+#ifdef GEODE_IS_ANDROID
 #include "../cocos/hacks_layer.hpp"
+#endif
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -38,7 +40,9 @@ static bool g_openRipPopup = false;
 static bool g_resetLayoutCalled = false;
 static bool g_hardRecalculation = false;
 static bool g_reopenAfterRecalc = false;
+#ifdef GEODE_IS_ANDROID
 static bool g_openMobileAfterClose = false;
+#endif
 
 static bool g_isAnimating = false;
 static bool g_isFadingIn = false;
@@ -205,7 +209,7 @@ void SettingsRender() {
     ImGui::InputTextWithHint("##Search", "Search:", &g_search_text);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 
-#ifdef GEODE_IS_MOBILE
+#ifdef GEODE_IS_ANDROID
     if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
         Config::get().set<bool>("gui::pc_view", false);
         Config::get().save(getFileDataPath());
