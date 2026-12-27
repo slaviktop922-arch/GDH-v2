@@ -20,7 +20,7 @@ namespace GDH {
         void setName(const std::string& n) { m_name = n; }
         void setDesc(const std::string& d) { m_desc = d; }
         void setCheating(bool value) { m_cheating = value; }
-        void setDisabled(bool value);
+        void setDisabled(bool value, bool state = false);
         void setHandler(geode::Function<void(bool)> func);
         void setEarlyInit(bool value);
 

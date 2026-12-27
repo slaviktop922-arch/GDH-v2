@@ -17,8 +17,8 @@ bool Hack::getEnabled() const {
     return Config::get().get<bool>(m_ID, false);
 }
 
-void Hack::setDisabled(bool value) { 
-    if (value) disable();
+void Hack::setDisabled(bool value, bool state) { 
+    if (value) setEnabled(state);
     m_disabled = value;
 }
 
@@ -69,6 +69,7 @@ void Hack::disable() {
 }
 
 void Hack::toggle() {
+    if (m_disabled) return;
     setEnabled(!getEnabled());
 }
 

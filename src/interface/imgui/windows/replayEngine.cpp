@@ -424,23 +424,31 @@ void drawMacroMergeInterface() {
     static bool forceCleanP2FromP1 = false;
     static bool forceCleanP1FromP2 = false;
 
-    std::vector<std::string> macros;
-    if (auto it = asp::fs::iterDir(getFolderMacroPath())) {
-        for (auto entry : it.unwrap()) {
-            if (entry.isErr()) continue;
-            const auto& file = entry.unwrap();
-            if (file.isFile() && file.path.extension() == "re4") {
-                macros.push_back(std::string(file.path.stem().value_or("")));
+    static std::vector<std::string> macros;
+    static bool macrosNeedRefresh = true;
+
+    if (macrosNeedRefresh) {
+        macros.clear();
+        if (auto it = asp::fs::iterDir(getFolderMacroPath())) {
+            for (auto entry : it.unwrap()) {
+                if (entry.isErr()) continue;
+                const auto& file = entry.unwrap();
+                if (file.isFile() && file.path.extension() == "re4") {
+                    macros.push_back(std::string(file.path.stem().value_or("")));
+                }
             }
         }
+        std::sort(macros.begin(), macros.end());
+        macrosNeedRefresh = false;
     }
-    std::sort(macros.begin(), macros.end());
 
     auto drawMacroCombo = [&](const char* label, std::string& value, const char* cleanLabel, bool& clean) {
         ImGui::TextUnformatted(label);
         ImGui::SetNextItemWidth(layout.multipleScale(240.f));
 
         if (ImGui::BeginCombo((std::string("##") + label).c_str(), value.empty() ? "Select macro" : value.c_str())) {
+            if (ImGui::IsWindowAppearing()) macrosNeedRefresh = true;
+
             for (const auto& name : macros) {
                 if (ImGui::Selectable(name.c_str(), name == value)) {
                     value = name;
@@ -482,7 +490,7 @@ void GDH::UI::drawMacroEditor() {
     static int target_frame_input = 0;
     static int shift_offset_input = 0;
     static bool request_scroll = false;
-    const char* frame_types[] = { "Physic Frames", "Input Frames" };
+    const char* frame_types[] = { "Physic Frames", "Input Frames", "Restarts" };
 
     if (prev_frame_type != selected_frame_type) {
         selected_index = -1;
@@ -491,6 +499,12 @@ void GDH::UI::drawMacroEditor() {
     }
     auto& engine = GDH::ReplayEngine::get();
     auto& layout = GDH::Layout::Manager::get();
+
+    auto forCurrentFrames = [&](auto func) {
+        if (selected_frame_type == 0) func(engine.get_physic_frames());
+        else if (selected_frame_type == 1) func(engine.get_input_frames());
+        else func(engine.get_restart_frames());
+    };
 
     // imgui table sucks so making custom table
     auto drawFakeTable = [&](const char* child_id, const char* const* headers, const float* col_frac, int col_count, int row_count, geode::Function<void(int, int)> draw_cell) {
@@ -583,7 +597,7 @@ void GDH::UI::drawMacroEditor() {
                 case 4: ImGui::Text("%f", frame.y_accel); break;
             }
         });
-    } else {
+    } else if (selected_frame_type == 1) {
         auto& frames = engine.get_input_frames();
         if (frames.empty()) {
             selected_index = -1;
@@ -610,6 +624,17 @@ void GDH::UI::drawMacroEditor() {
                 case 3: ImGui::TextUnformatted(frame.down ? "Push" : "Release"); break;
             }
         });
+    } else {
+        auto& restarts = engine.get_restart_frames();
+        selected_index = std::clamp(selected_index, restarts.empty() ? -1 : 0, (int)restarts.size() - 1);
+
+        static const char* headers[] = { "Frame", "Starts" };
+        static const float fracs[] = { 0.50f, 0.50f };
+
+        drawFakeTable("RestartFakeTable", headers, fracs, 2, (int)restarts.size(), [&](int i, int c) {
+            if (c == 0) ImGui::Text("%llu", (unsigned long long)restarts[i].frame);
+            else ImGui::Text("Attempt %zu", engine.get_restarts(restarts[i].frame) + 2);
+        });
     }
 
     ImGui::SameLine();
@@ -625,8 +650,7 @@ void GDH::UI::drawMacroEditor() {
         ImGui::InputInt("##TargetFrame", &target_frame_input, 0, 0);
         ImGui::SameLine();
         if (ImGuiH::Button("Go##FindFrame", ImVec2(62.0f, 0))) {
-            if (selected_frame_type == 0) {
-                auto& frames = engine.get_physic_frames();
+            forCurrentFrames([](auto& frames) {
                 for (size_t i = 0; i < frames.size(); i++) {
                     if (frames[i].frame >= static_cast<uint64_t>(target_frame_input)) {
                         selected_index = static_cast<int>(i);
@@ -634,31 +658,16 @@ void GDH::UI::drawMacroEditor() {
                         break;
                     }
                 }
-            } else {
-                auto& frames = engine.get_input_frames();
-                for (size_t i = 0; i < frames.size(); i++) {
-                    if (frames[i].frame >= static_cast<uint64_t>(target_frame_input)) {
-                        selected_index = static_cast<int>(i);
-                        request_scroll = true;
-                        break;
-                    }
-                }
-            }
+            });
         }
         ImGui::Separator();
         
         if (ImGuiH::Button("Sort by Frame", ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
-            if (selected_frame_type == 0) {
-                auto& frames = engine.get_physic_frames();
-                std::sort(frames.begin(), frames.end(), [](const physic_data& a, const physic_data& b) {
+            forCurrentFrames([](auto& frames) {
+                std::stable_sort(frames.begin(), frames.end(), [](const auto& a, const auto& b) {
                     return a.frame < b.frame;
                 });
-            } else {
-                auto& frames = engine.get_input_frames();
-                std::sort(frames.begin(), frames.end(), [](const input_data& a, const input_data& b) {
-                    return a.frame < b.frame;
-                });
-            }
+            });
         }
         ImGui::Separator();
 
@@ -667,23 +676,17 @@ void GDH::UI::drawMacroEditor() {
         ImGui::InputInt("##ShiftOffset", &shift_offset_input, 0, 0);
         ImGui::SameLine();
         if (ImGuiH::Button("Shift##ApplyShift", ImVec2(62.0f, 0))) {
-            if (selected_frame_type == 0) {
-                auto& frames = engine.get_physic_frames();
+            forCurrentFrames([](auto& frames) {
                 for (auto& f : frames) {
                     int64_t new_f = static_cast<int64_t>(f.frame) + shift_offset_input;
                     f.frame = static_cast<uint64_t>(std::max<int64_t>(0, new_f));
                 }
-            } else {
-                auto& frames = engine.get_input_frames();
-                for (auto& f : frames) {
-                    int64_t new_f = static_cast<int64_t>(f.frame) + shift_offset_input;
-                    f.frame = static_cast<uint64_t>(std::max<int64_t>(0, new_f));
-                }
-            }
+            });
         }
 
         float half_w = (ImGui::GetContentRegionAvail().x / 2.0f) - 2.0f;
 
+        ImGui::BeginDisabled(selected_frame_type == 2); // restarts are for both players
         if (ImGuiH::Button("Delete ALL P1", ImVec2(half_w, 0))) {
             if (selected_frame_type == 0) {
                 auto& frames = engine.get_physic_frames();
@@ -720,6 +723,7 @@ void GDH::UI::drawMacroEditor() {
                 for (auto& f : engine.get_input_frames()) f.down = !f.down;
             }
         }
+        ImGui::EndDisabled();
 
         ImGui::Separator();
         ImGui::Text("Actions:");
@@ -786,7 +790,7 @@ void GDH::UI::drawMacroEditor() {
             } else {
                 ImGui::TextColored(ImColor(255, 128, 128).Value, "No physic frames");
             }
-        } else {
+        } else if (selected_frame_type == 1) {
             auto& frames = engine.get_input_frames();
             bool hasSel = !frames.empty() && selected_index >= 0 && selected_index < (int)frames.size();
             if (ImGuiH::Button("Add Action", ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
@@ -837,7 +841,7 @@ void GDH::UI::drawMacroEditor() {
                 if (ImGuiH::DragInt("Frame##Drag", &frame_cast, 1, 0, INT_MAX, "Frame: %i"))
                     selected_frame.frame = static_cast<uint64_t>(frame_cast);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-                ImGuiH::DragInt("Button##Drag", &selected_frame.button, 1, 1, 3, "Button: %i");
+                ImGuiH::DragInt("Button##Drag", &selected_frame.button, 1, 1, 5, "Button: %i");
                 ImGuiH::Checkbox("Push", &selected_frame.down);
                 ImGui::SameLine();
                 ImGuiH::Checkbox("Player 2", &selected_frame.isPlayer2);
@@ -868,32 +872,9 @@ void GDH::UI::drawMacroEditor() {
                         }
 
                         auto& engine = GDH::ReplayEngine::get();
+                        engine.import_text(*fileRes);
 
-                        engine.get_physic_frames().clear();
-                        auto& inputs = engine.get_input_frames();
-                        inputs.clear();
-
-                        std::istringstream stream(*fileRes);
-                        std::string line;
-                        while (std::getline(stream, line)) {
-                            if (line.empty()) continue;
-                            std::stringstream ss(line);
-                            
-                            int64_t frame = 0;
-                            int push = 0;
-                            int player = 0;
-
-                            if (ss >> frame >> push >> player) {
-                                input_data data{};
-                                data.frame = static_cast<uint64_t>(std::max<int64_t>(0, frame));
-                                data.down = (push != 0);
-                                data.isPlayer2 = (player != 0);
-                                data.button = 1;
-                                inputs.push_back(data);
-                            }
-                        }
-
-                        selected_index = inputs.empty() ? -1 : 0;
+                        selected_index = engine.get_actions_size() > 0 ? 0 : -1;
                         request_scroll = true;
                         ImGuiH::AddPopup("Macro imported successfully!");
                     }
@@ -916,19 +897,7 @@ void GDH::UI::drawMacroEditor() {
 
                         auto selectedPath = *pathOpt;
 
-                        auto& engine = GDH::ReplayEngine::get();
-                        const auto& inputs = engine.get_input_frames();
-
-                        std::string contents;
-                        for (const auto& f : inputs) {
-                            contents += fmt::format("{} {} {}\n",
-                                static_cast<int64_t>(f.frame),
-                                f.down ? 1 : 0,
-                                f.isPlayer2 ? 1 : 0
-                            );
-                        }
-
-                        if (!geode::utils::file::writeString(selectedPath, contents)) {
+                        if (!geode::utils::file::writeString(selectedPath, GDH::ReplayEngine::get().export_text())) {
                             ImGuiH::AddPopup("Failed to open file for writing");
                             return;
                         }
@@ -941,6 +910,26 @@ void GDH::UI::drawMacroEditor() {
             ImGuiH::SpaceSeparator();
 
             ImGuiWidgetConfig::Checkbox("Show Outside", "re::show_editor", false);
+        } else {
+            auto& restarts = engine.get_restart_frames();
+            if (ImGuiH::Button("Add Restart", ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
+                restarts.push_back({engine.get_frame()});
+                selected_index = (int)restarts.size() - 1;
+                request_scroll = true;
+            }
+            if (selected_index >= 0 && selected_index < (int)restarts.size()) {
+                bool remove = ImGuiH::Button("Remove Restart", ImVec2(ImGui::GetContentRegionAvail().x, 0));
+                ImGui::Separator();
+
+                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+                int frame_cast = static_cast<int>(restarts[selected_index].frame);
+                if (ImGuiH::DragInt("Frame##Drag", &frame_cast, 1, 1, INT_MAX, "Frame: %i"))
+                    restarts[selected_index].frame = static_cast<uint64_t>(frame_cast);
+
+                if (remove) restarts.erase(restarts.begin() + selected_index);
+            } else {
+                ImGui::TextColored(ImColor(255, 128, 128).Value, "No restarts");
+            }
         }
     }
     ImGui::EndChild();
@@ -1049,7 +1038,7 @@ $execute {
         }
 
         ImGui::Text("Replay Size: %zu/%zu", engine.get_current_index(), engine.get_actions_size());
-        ImGui::Text("Frame: %llu", engine.get_frame());
+        ImGui::Text("Frame: %llu%s", engine.get_frame(), engine.legacyFrame ? " (legacy)" : "");
 
         ImGui::Separator();
         if (ImGui::Selectable("Pro Settings")) {
@@ -1193,6 +1182,15 @@ $execute {
                     ImGuiWidgetConfig::Checkbox("Y Velocity Fix", "engine::velocity_fix", false);
                     ImGui::SameLine();
                     ImGuiWidgetConfig::Checkbox("Ignore Inputs on Playback", "engine::ignore_inputs", true);
+
+                    ImGuiH::Checkbox("Intentional Death", &engine.intentionalDeath);
+                    ImGuiH::Tooltip("Restarts the level while recording, the same macro goes on. Turns off by itself.\nUsual level starts from zero, platformer from the last checkpoint.\nDoes not work with the legacy frame counter.", ImGui::IsItemHovered());
+
+                    if (ImGuiWidgetConfig::Checkbox("Legacy Frame Counter (RE 4.0)", "engine::legacy_frame", false)) {
+                        engine.set_legacy_frame(config.get<bool>("engine::legacy_frame", false));
+                        if (engine.get_actions_size() > 0) ImGuiH::AddPopup("Current macro keeps its own frame counter, the next one will use the selected");
+                    }
+                    ImGuiH::Tooltip("Counts frames by level time like RE 4.0 did.\nWorks for new macros, a loaded macro keeps its own counter.", ImGui::IsItemHovered());
 
                     ImGuiH::SpaceSeparator();
                     ImGui::Text("Replay Engine v3 to Replay Engine v4 Converter");

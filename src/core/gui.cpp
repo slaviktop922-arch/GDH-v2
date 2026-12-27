@@ -158,12 +158,12 @@ void Gui::rescanActiveCheats() {
 void Gui::disableCheats() {
     for (auto& window : m_windows) {
         for (auto& hack : window.getHacks()) {
-            if (hack.isCheating() && hack.getEnabled()) {
+            if (hack.isCheating() && hack.getEnabled() && !hack.getDisabled()) {
                 hack.disable();
             }
         }
     }
-    m_activeCheats.clear();
+    rescanActiveCheats();
 }
 
 #include <Geode/modify/MenuLayer.hpp>

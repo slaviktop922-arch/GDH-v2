@@ -177,6 +177,12 @@ void HacksTab::addHackToggle(const std::string& labelText, const std::string& ke
     toggle->toggle(config.get<bool>(key, defaultValue));
     node->addChild(toggle);
 
+    auto* hack = GDH::Gui::get().findHackByIDGlobal(key);
+    if (hack && hack->getDisabled()) {
+        toggle->setEnabled(false);
+        toggle->setOpacity(100);
+    }
+
     auto label = GDH::UI::label(labelText);
     label->setAnchorPoint({0.f, 0.5f});
     label->setPosition({toggle->getPositionX() + 22.f, 15.f});

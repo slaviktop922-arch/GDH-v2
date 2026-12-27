@@ -456,7 +456,7 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
         stream.append(GDH::ReplayEngine::get().get_frame());
     } else if (var_name == "re_state") {
         auto& engine = GDH::ReplayEngine::get();
-        stream.append(engine.mode == state::disable ? "Disable" : engine.mode == state::record ? "Record" : "Play");
+        stream.append(engine.mode == state::disable ? "Disable" : engine.mode == state::record ? "Record" : engine.mode == state::play ? "Play" : "Continue");
     } else if (var_name == "session_time") {
         auto dur = std::chrono::steady_clock::now() - g_sessionStart;
         auto hours = std::chrono::duration_cast<std::chrono::hours>(dur);

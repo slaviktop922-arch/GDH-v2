@@ -2,7 +2,6 @@
 #include <Geode/Geode.hpp>
 
 struct checkpoint_data {
-    uint64_t currentFrame;
     // cocos2d::CCNode* m_mainLayer;
     bool m_wasTeleported;
     bool m_fixGravityBug;
@@ -182,7 +181,6 @@ struct checkpoint_data {
     bool m_isRobot;
     bool m_isSpider;
     bool m_isUpsideDown;
-    bool m_isDead;
     bool m_isOnGround;
     bool m_isGoingLeft;
     bool m_isSideways;
@@ -309,11 +307,9 @@ struct checkpoint_data {
 };
 
 namespace GDH { namespace PracticeFix {
-    inline checkpoint_data store(PlayerObject* player, std::array<bool, 3>& releasedClicks, const int64_t& currentFrame) {
+    inline checkpoint_data store(PlayerObject* player, std::array<bool, 3>& releasedClicks) {
         checkpoint_data state;
         if (player == nullptr) return state;
-
-        state.currentFrame = currentFrame;
 
         // state.m_mainLayer = player->m_mainLayer;
         state.m_wasTeleported = player->m_wasTeleported;
@@ -508,7 +504,6 @@ namespace GDH { namespace PracticeFix {
         state.m_isRobot = player->m_isRobot;
         state.m_isSpider = player->m_isSpider;
         state.m_isUpsideDown = player->m_isUpsideDown;
-        state.m_isDead = player->m_isDead;
         state.m_isOnGround = player->m_isOnGround;
         state.m_isGoingLeft = player->m_isGoingLeft;
         state.m_isSideways = player->m_isSideways;
@@ -637,11 +632,9 @@ namespace GDH { namespace PracticeFix {
         return state;
     }
     
-    inline void apply(PlayerObject* player, const checkpoint_data& state, std::array<bool, 3>& releasedClicks, int64_t& currentFrame) {
+    inline void apply(PlayerObject* player, const checkpoint_data& state, std::array<bool, 3>& releasedClicks) {
         if (player == nullptr) return;
 
-        currentFrame = state.currentFrame;
-        
         // player->m_mainLayer = state.m_mainLayer;
         player->m_wasTeleported = state.m_wasTeleported;
         player->m_fixGravityBug = state.m_fixGravityBug;
@@ -837,7 +830,6 @@ namespace GDH { namespace PracticeFix {
         player->m_isRobot = state.m_isRobot;
         player->m_isSpider = state.m_isSpider;
         player->m_isUpsideDown = state.m_isUpsideDown;
-        player->m_isDead = state.m_isDead;
         player->m_isOnGround = state.m_isOnGround;
         player->m_isGoingLeft = state.m_isGoingLeft;
         player->m_isSideways = state.m_isSideways;
@@ -961,6 +953,54 @@ namespace GDH { namespace PracticeFix {
         // player->m_jumpPadRelated = state.m_jumpPadRelated;
         // player->m_currentRobotAnimation = state.m_currentRobotAnimation;
 
+    }
+
+    inline void reset(GJBaseGameLayer* self) {
+        self->m_gameState.m_maxPortalY = 0.f;
+
+        for (auto player : {self->m_player1, self->m_player2}) {
+            player->m_accelerationOrSpeed = 0.0;
+            player->m_yVelocityBeforeSlope = 0.0;
+            player->m_lastFlipTime = 0.0;
+            player->m_lastSpiderFlipTime = 0.0;
+            player->m_snapDistance = 0.0;
+            player->m_slopeStartTime = 0.0;
+            player->m_slopeEndTime = 0.0;
+            player->m_slopeSpeedBonus = 0.0;
+            player->m_slopeCenterOffset = 0.0;
+            player->m_slideSlopeAngle = 0.0;
+            player->m_lastSlopeSnapY = 0.0;
+            player->m_lastSlopeSnapOffset = 0.0;
+            player->m_slopeAngle = 0.f;
+            player->m_slopeAngleRadians = 0.f;
+            player->m_ballRollSpeed = 0.f;
+            player->m_diagonalYStep = 0.f;
+            player->m_fallStartY = 0.f;
+            player->m_lastMovedTime = 0.f;
+            player->m_lastRotation = 0.f;
+            player->m_slopeIsDownhill = false;
+            player->m_slopeSlidingMaybeRotated = false;
+            player->m_lastSlideLeft = false;
+            player->m_leftPressedFirst = false;
+            player->m_hasEverJumped = false;
+            player->m_hasEverHitRing = false;
+            player->m_hasStartedFalling = false;
+            player->m_landedSinceFlip = false;
+            player->m_ringJumpedSincePress = false;
+            player->m_stateJumpBuffered = false;
+            player->m_statePreJump = false;
+            player->m_wasJumpBuffered = false;
+            player->m_wasRobotJump = false;
+            player->m_wasTouchingGround = false;
+            player->m_unkA29 = false;
+            player->m_lastCollisionBottom = -1;
+            player->m_lastCollisionTop = -1;
+            player->m_prevCollisionBottom = -1;
+            player->m_prevCollisionTop = -1;
+            player->m_reverseCooldown = 0;
+            player->m_lastPlayerPos = cocos2d::CCPointZero;
+            player->m_usedRings.clear();
+        }
     }
 
     inline void copyPlayerState(PlayerObject* from, PlayerObject* to) {

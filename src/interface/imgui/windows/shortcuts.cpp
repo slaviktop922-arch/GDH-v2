@@ -79,7 +79,10 @@ $execute {
 
         auto& engine = GDH::ReplayEngine::get();
         engine.mode = (engine.mode == state::record) ? state::disable : state::record;
-        ImGuiH::AddPopup(fmt::format("Replay Engine: {}", (engine.mode == state::record) ? "Record" : "Disable"));
+        engine.setupHacks(engine.mode);
+
+        bool overwrite = engine.mode == state::record && engine.get_actions_size() > 0;
+        ImGuiH::AddPopup(fmt::format("Replay Engine: {}{}", (engine.mode == state::record) ? "Record" : "Disable", overwrite ? " (current macro will be overwritten)" : ""));
     });
 
     kb.addCallback("re::playback", geode::Keybind(), [](bool r) {
@@ -87,7 +90,16 @@ $execute {
 
         auto& engine = GDH::ReplayEngine::get();
         engine.mode = (engine.mode == state::play) ? state::disable : state::play;
+        engine.setupHacks(engine.mode);
         ImGuiH::AddPopup(fmt::format("Replay Engine: {}", (engine.mode == state::play) ? "Play" : "Disable"));
+    });
+
+    kb.addCallback("re::intentional_death", geode::Keybind(), [](bool r) {
+        if (r || !areReplayEngineEnabled()) return;
+
+        auto& engine = GDH::ReplayEngine::get();
+        engine.intentionalDeath = !engine.intentionalDeath;
+        ImGuiH::AddPopup(fmt::format("Intentional Death: {}", engine.intentionalDeath ? "On" : "Off"));
     });
 
     kb.addCallback("re::save_macro_by_name", geode::Keybind(), [](bool r) {

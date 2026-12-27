@@ -333,6 +333,7 @@ void KeybindsRender() {
     if (ImGui::BeginPopup("Engine Keys")) {
         ImGuiWidgetConfig::DrawCustomKeybindButton("re::record", "Disable/Record");
         ImGuiWidgetConfig::DrawCustomKeybindButton("re::playback", "Disable/Playback");
+        ImGuiWidgetConfig::DrawCustomKeybindButton("re::intentional_death", "Intentional Death");
         ImGuiWidgetConfig::DrawCustomKeybindButton("re::save_macro_by_name", "Save Macro by Current Level Name");
         ImGuiWidgetConfig::DrawCustomKeybindButton("re::load_macro_by_name", "Load Macro by Current Level Name");
         ImGui::EndPopup();

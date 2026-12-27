@@ -1,121 +1,12 @@
 #include "replayEngine.hpp"
 #include "config.hpp"
 #include "gui.hpp"
-#include "../interface/imgui/widgetH.hpp"
-#include "labels.hpp"
 
 using namespace GDH;
 
-std::string ReplayEngine::macroName(std::string name) {
-    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".re4") == 0) {
-        name.resize(name.size() - 4);
-    }
-    return name;
-}
-
-std::string ReplayEngine::readMacroFile(const asp::fs::Path& path, MacroFile& macro) {
-    auto fileRes = geode::utils::file::readBinary(path);
-    if (!fileRes) return "Failed to open Replay";
-
-    auto data = std::move(fileRes).unwrap();
-    size_t offset = 0;
-    auto readBytes = [&data, &offset](void* out, size_t size) {
-        if (offset + size > data.size()) return false;
-        std::memcpy(out, data.data() + offset, size);
-        offset += size;
-        return true;
-    };
-
-    char header[3];
-    if (!readBytes(header, sizeof(header))) return "Invalid Replay format";
-    if (header[0] != 'R' || header[1] != 'E' || header[2] != '4') return "Invalid Replay format";
-
-    MacroFile result;
-    if (!readBytes(&result.tps, sizeof(result.tps))) return "Invalid Replay format";
-
-    uint64_t physicSize = 0;
-    if (!readBytes(&physicSize, sizeof(physicSize))) return "Invalid Replay format";
-    if (physicSize > (data.size() - offset) / 25) return "Invalid Replay format";
-    result.physic.resize(physicSize);
-
-    for (auto& p : result.physic) {
-        if (!readBytes(&p.frame, sizeof(p.frame))
-            || !readBytes(&p.x, sizeof(p.x))
-            || !readBytes(&p.y, sizeof(p.y))
-            || !readBytes(&p.y_accel, sizeof(p.y_accel))) {
-            return "Invalid Replay format";
-        }
-
-        uint8_t p2 = 0;
-        if (!readBytes(&p2, 1)) return "Invalid Replay format";
-        p.isPlayer2 = p2 != 0;
-    }
-
-    uint64_t inputSize = 0;
-    if (!readBytes(&inputSize, sizeof(inputSize))) return "Invalid Replay format";
-    if (inputSize > (data.size() - offset) / 14) return "Invalid Replay format";
-    result.input.resize(inputSize);
-
-    for (auto& i : result.input) {
-        if (!readBytes(&i.frame, sizeof(i.frame))) return "Invalid Replay format";
-
-        uint8_t down = 0;
-        if (!readBytes(&down, 1)) return "Invalid Replay format";
-        i.down = down != 0;
-
-        int32_t button = 0;
-        if (!readBytes(&button, sizeof(button))) return "Invalid Replay format";
-        i.button = static_cast<int>(button);
-
-        uint8_t p2 = 0;
-        if (!readBytes(&p2, 1)) return "Invalid Replay format";
-        i.isPlayer2 = p2 != 0;
-    }
-
-    macro = std::move(result);
-    return "";
-}
-
-bool ReplayEngine::writeMacroFile(const asp::fs::Path& path, float tps, const std::vector<physic_data>& physic, const std::vector<input_data>& input) {
-    ByteVector data;
-    auto appendBytes = [&data](const void* ptr, size_t size) {
-        const auto* bytes = static_cast<const uint8_t*>(ptr);
-        data.insert(data.end(), bytes, bytes + size);
-    };
-
-    appendBytes("RE4", 3);
-    appendBytes(&tps, sizeof(tps));
-
-    uint64_t physicSize = physic.size();
-    appendBytes(&physicSize, sizeof(physicSize));
-
-    for (const auto& p : physic) {
-        appendBytes(&p.frame, sizeof(p.frame));
-        appendBytes(&p.x, sizeof(p.x));
-        appendBytes(&p.y, sizeof(p.y));
-        appendBytes(&p.y_accel, sizeof(p.y_accel));
-
-        uint8_t p2 = p.isPlayer2 ? 1 : 0;
-        appendBytes(&p2, 1);
-    }
-
-    uint64_t inputSize = input.size();
-    appendBytes(&inputSize, sizeof(inputSize));
-
-    for (const auto& i : input) {
-        appendBytes(&i.frame, sizeof(i.frame));
-
-        uint8_t down = i.down ? 1 : 0;
-        appendBytes(&down, 1);
-
-        int32_t button = static_cast<int32_t>(i.button);
-        appendBytes(&button, sizeof(button));
-
-        uint8_t p2 = i.isPlayer2 ? 1 : 0;
-        appendBytes(&p2, 1);
-    }
-
-    return geode::utils::file::writeBinary(path, data).isOk();
+uint64_t ReplayEngine::get_frame() {
+    if (legacyFrame) return get_frame_legacy();
+    return GJBaseGameLayer::get() ? m_currentFrame : 0;
 }
 
 uint64_t ReplayEngine::get_frame_legacy() {
@@ -127,364 +18,37 @@ uint64_t ReplayEngine::get_frame_legacy() {
     return 0;
 }
 
-void ReplayEngine::remove_actions(uint64_t currentFrame, bool pause) {
-    // clearing physic frames
-    std::erase_if(m_physicFrames, [currentFrame](const physic_data &action) {
-        return action.frame >= currentFrame;
-        // return action.frame > currentFrame;  // not ready, planned for re 4.1
-    });
-
-    // clearing inputs and auto-releasing it
-    std::erase_if(m_inputFrames, [currentFrame](const input_data &action) {
-        return action.frame >= currentFrame;
-        // return action.frame > currentFrame; // not ready, planned for re 4.1
-    });
-
-    std::array<bool, 6> released = {true, true, true, true, true, true};
-    std::array<bool, 6> checked = {false, false, false, false, false, false};
-
-    for (auto it = m_inputFrames.rbegin(); it != m_inputFrames.rend(); ++it) {
-        if (it->button == 5) {
-            if (!it->down) {
-                int base = it->isPlayer2 ? 3 : 0;
-                if (!checked[base + 1]) {
-                    checked[base + 1] = true;
-                    released[base + 1] = true;
-                }
-                if (!checked[base + 2]) {
-                    checked[base + 2] = true;
-                    released[base + 2] = true;
-                }
-            }
-            continue;
-        }
-
-        if (it->button < 1 || it->button > 3)
-            continue;
-
-        int button_index = it->button - 1 + (it->isPlayer2 ? 3 : 0);
-        if (!checked[button_index]) {
-            checked[button_index] = true;
-            released[button_index] = !it->down;
-            
-            if (std::all_of(checked.begin(), checked.end(), [](bool v) { return v; }))
-                break;
-        }
-    }
-
-    if (auto gjbgl = GJBaseGameLayer::get()) {
-        gjbgl->m_queuedButtons.clear();
-        
-        bool swapControls = GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls);
-        
-        for (int i = 0; i < 3; ++i) {
-            if (!released[i]) {
-                customHandleButton(gjbgl, false, static_cast<PlayerButton>(i + 1), !swapControls);
-                handle_button(false, i + 1, !swapControls);
-            }
-            if (!released[i + 3]) {
-                customHandleButton(gjbgl, false, static_cast<PlayerButton>(i + 1), swapControls);
-                handle_button(false, i + 1, swapControls);
-            }
-        }
-        
-        if (!pause) {
-            auto isJumpButtonPressedForPlayer = [](UILayer* ui, bool player1) -> bool {
-                if (player1) {
-                    return (ui->m_p1TouchId != -1 || ui->m_p1Jumping);
-                } else {
-                    return (ui->m_p2TouchId != -1 || ui->m_p2Jumping);
-                }
-            };
-
-            if (isJumpButtonPressedForPlayer(gjbgl->m_uiLayer, true)) {
-                gjbgl->queueButton(1, true, false, 0.0);
-            }
-    
-            if (isJumpButtonPressedForPlayer(gjbgl->m_uiLayer, false)) {
-                gjbgl->queueButton(1, true, true, 0.0);
-            }
-        }
-    }
+void ReplayEngine::set_legacy_frame(bool enabled) {
+    Config::get().set<bool>("engine::legacy_frame", enabled);
+    if (m_physicFrames.empty() && m_inputFrames.empty()) legacyFrame = enabled;
 }
 
-void ReplayEngine::handle_update(GJBaseGameLayer* self) {  
+bool ReplayEngine::swap_controls() {
+    auto gjbgl = GJBaseGameLayer::get();
+    if (gjbgl && gjbgl->m_isPlatformer) return false;
+
+    return GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls);
+}
+
+void ReplayEngine::set_tps(float tps) {
     auto& config = Config::get();
-    if (!config.get<bool>("engine::accuracy_fix", true)) return;
+    config.set<float>("invisible.tps::value", tps);
+    config.set<float>("invisible.lock_delta::value", tps);
 
-    auto frame = get_frame();
-
-    if (mode == state::record) {
-        bool frameExist = !m_physicFrames.empty() && m_physicFrames.back().frame == frame;
-        
-        if (!frameExist) {
-            auto recordPlayerFrame = [this, frame](auto* player, bool isSecondPlayer) {
-                m_physicFrames.push_back({
-                    frame, 
-                    player->getPositionX(),
-                    player->getPositionY(),
-                    player->m_yVelocity,
-                    isSecondPlayer
-                });
-            };
-
-            recordPlayerFrame(self->m_player1, false);
-            if (self->m_gameState.m_isDualMode)
-                recordPlayerFrame(self->m_player2, true);
-        }
-    }
-    else if (mode == state::play || mode == state::continue_mode) {
-        while (m_physicIndex < m_physicFrames.size() && frame >= m_physicFrames[m_physicIndex].frame)
-        {
-            const auto& physicFrame = m_physicFrames[m_physicIndex];
-            auto* player = physicFrame.isPlayer2 ? self->m_player2 : self->m_player1;
-
-            player->setPosition({physicFrame.x, physicFrame.y});
-
-            if (config.get<bool>("engine::velocity_fix", false))
-                player->m_yVelocity = physicFrame.y_accel;
-
-            m_physicIndex++;
-        }
+    auto& hack = Gui::get().getWindow("Invisible").findHackByName("TPS");
+    if (hack.getEnabled()) {
+        hack.disable();
+        hack.enable();
     }
 }
 
-void ReplayEngine::handle_commands(GJBaseGameLayer* self) {
-    auto frame = get_frame();
-    auto& cps = CpsCounter::get();
-
-    if (mode == state::continue_mode) {
-        bool reachedEnd = (m_inputIndex >= m_inputFrames.size());
-        
-        if (reachedEnd || (!m_inputFrames.empty() && frame > m_inputFrames.back().frame)) {
-            std::erase_if(m_physicFrames, [frame](const physic_data& action) {
-                return action.frame >= frame;
-            });
-
-            mode = state::record;
-
-            #ifdef GEODE_IS_DESKTOP
-            ImGuiH::AddPopup("Switched to Record mode. Continue recording!");
-            #endif
-            return;
-        }
-    }
-
-    if (mode != state::play && mode != state::continue_mode) return;
-    
-    while (m_inputIndex < m_inputFrames.size() && frame >= m_inputFrames[m_inputIndex].frame)
-    {
-        bool isPlayer2 = m_inputFrames[m_inputIndex].isPlayer2;
-        bool isPlayer1 = !isPlayer2;
-
-        bool swapControls = GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls);
-
-        if (swapControls) {
-            isPlayer1 = !isPlayer1;
-        }
-        
-        cps.click(m_inputFrames[m_inputIndex].down, !m_inputFrames[m_inputIndex].isPlayer2);
-        
-        customHandleButton(self, m_inputFrames[m_inputIndex].down, static_cast<PlayerButton>(m_inputFrames[m_inputIndex].button), isPlayer1);
-        m_inputIndex++;
-    }
+void ReplayEngine::lock_seed() {
+    m_seed = Config::get().get<int>("level.derandomizer::seed", 1);
 }
 
-void ReplayEngine::handle_reset(bool pause) {
-    if (mode == state::record) {
-        int lastCheckpointFrame = get_frame();
-        remove_actions(lastCheckpointFrame, pause);
-    }
-    else if (mode == state::play || mode == state::continue_mode) {
-        m_physicIndex = 0;
-        m_inputIndex = 0;
-    }
-}
-
-void ReplayEngine::handle_button(bool down, int button, bool isPlayer1) {
-    if (mode != state::record)
-        return;
-
-    if (button < 1 || button > 5)
-        return;
-
-    bool swapControls = GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls);
-
-    if (swapControls) {
-        isPlayer1 = !isPlayer1;
-    }
-
-    auto frame = get_frame();
-    bool isPlayer2 = !isPlayer1;
-
-    m_inputFrames.push_back({frame, down, button, isPlayer2});
-}
-
-size_t ReplayEngine::get_actions_size() {
-    return m_inputFrames.size();
-}
-
-size_t ReplayEngine::get_current_index() {
-    return m_inputIndex;
-}
-
-std::string ReplayEngine::save(const std::string& replay_name) {
-    if (replay_name.empty())
-        return "Empty macro name is not allowed";
-
-    if (m_inputFrames.empty())
-        return "Replay doesn't have actions";
-
-    auto& config = Config::get();
-    float tps = config.get<float>("invisible.tps::value", 240.f);
-
-    if (!writeMacroFile(getFolderMacroPath() / (replay_name + ".re4"), tps, m_physicFrames, m_inputFrames)) {
-        return "Failed to save Replay";
-    }
-
-    return "Replay Saved";
-}
-
-std::string ReplayEngine::load(const std::string& replay_name) {
-    MacroFile macro;
-    auto result = readMacroFile(getFolderMacroPath() / (replay_name + ".re4"), macro);
-    if (!result.empty()) return result;
-
-    auto& config = Config::get();
-    config.set<float>("invisible.tps::value", macro.tps);
-    config.set<float>("invisible.lock_delta::value", macro.tps);
-
-    m_physicFrames = std::move(macro.physic);
-    m_inputFrames = std::move(macro.input);
-
-    return "Replay Loaded";
-}
-
-std::string ReplayEngine::merge_macros(const std::string& player1, const std::string& player2, const std::string& output, bool removeP2FromP1, bool removeP1FromP2) {
-    auto firstName = macroName(player1);
-    auto secondName = macroName(player2);
-    auto outputName = macroName(output);
-
-    if (firstName.empty() || secondName.empty()) return "Select both macros";
-    if (outputName.empty()) return "Empty macro name is not allowed";
-
-    MacroFile first;
-    auto result = readMacroFile(getFolderMacroPath() / (firstName + ".re4"), first);
-    if (!result.empty()) return "P1: " + result;
-
-    MacroFile second;
-    result = readMacroFile(getFolderMacroPath() / (secondName + ".re4"), second);
-    if (!result.empty()) return "P2: " + result;
-
-    if (std::abs(first.tps - second.tps) > 0.01f) {
-        return "Macros have different TPS";
-    }
-
-    auto hasPlayer = [](const auto& frames, bool player2) {
-        return std::any_of(frames.begin(), frames.end(), [player2](const auto& frame) {
-            return frame.isPlayer2 == player2;
-        });
-    };
-
-    if (hasPlayer(first.physic, true) || hasPlayer(first.input, true)) {
-        if (!removeP2FromP1) {
-            return "P1 macro contains Player 2 data. Enable Force clean P2 or remove P2 actions in the editor.";
-        }
-
-        std::erase_if(first.physic, [](const auto& frame) { return frame.isPlayer2; });
-        std::erase_if(first.input, [](const auto& input) { return input.isPlayer2; });
-    }
-
-    if (hasPlayer(second.physic, false) || hasPlayer(second.input, false)) {
-        if (!removeP1FromP2) {
-            return "P2 macro contains Player 1 data. Enable Force clean P1 or remove P1 actions in the editor.";
-        }
-
-        std::erase_if(second.physic, [](const auto& frame) { return !frame.isPlayer2; });
-        std::erase_if(second.input, [](const auto& input) { return !input.isPlayer2; });
-    }
-
-    for (auto& frame : first.physic) frame.isPlayer2 = false;
-    for (auto& input : first.input) input.isPlayer2 = false;
-    for (auto& frame : second.physic) frame.isPlayer2 = true;
-    for (auto& input : second.input) input.isPlayer2 = true;
-
-    first.physic.insert(first.physic.end(), second.physic.begin(), second.physic.end());
-    first.input.insert(first.input.end(), second.input.begin(), second.input.end());
-
-    std::stable_sort(first.physic.begin(), first.physic.end(), [](const auto& left, const auto& right) {
-        return left.frame < right.frame;
-    });
-
-    std::stable_sort(first.input.begin(), first.input.end(), [](const auto& left, const auto& right) {
-        return left.frame < right.frame;
-    });
-
-    if (first.input.empty()) {
-        return "Macros don't have actions";
-    }
-
-    if (!writeMacroFile(getFolderMacroPath() / (outputName + ".re4"), first.tps, first.physic, first.input)) {
-        return "Failed to save merged macro";
-    }
-
-    return "Merged macro saved: " + outputName;
-}
-
-void ReplayEngine::clear() {
-    m_physicFrames.clear();
-    m_inputFrames.clear();
-}
-
-void ReplayEngine::customHandleButton(GJBaseGameLayer* self, bool down, PlayerButton button, bool player1) {
-    if (!self->m_isPlatformer && (button == PlayerButton::Left || button == PlayerButton::Right))
-        return;
-
-    if (GameManager::get()->getGameVariable(GameVar::Flip2PlayerControls))
-        player1 = !player1;
-
-    auto applyButton = [&](PlayerObject* player) {
-        return down ? player->pushButton(button) : player->releaseButton(button);
-    };
-
-    auto triggerEvent = [&](bool secondPlayer) {
-        GJGameEvent event = GJGameEvent::None;
-        switch (button) {
-            case PlayerButton::Jump: event = down ? GJGameEvent::JumpPush : GJGameEvent::JumpRelease; break;
-            case PlayerButton::Left: event = down ? GJGameEvent::LeftPush : GJGameEvent::LeftRelease; break;
-            case PlayerButton::Right: event = down ? GJGameEvent::RightPush : GJGameEvent::RightRelease; break;
-            default: break;
-        }
-        if (event != GJGameEvent::None)
-            self->gameEventTriggered(event, 0, secondPlayer ? 2 : 1);
-    };
-
-    bool handled = false;
-
-    if (self->m_levelSettings->m_twoPlayerMode) {
-        if (player1 || self->m_gameState.m_isDualMode) {
-            PlayerObject* player = player1 ? self->m_player1 : self->m_player2;
-            handled = applyButton(player);
-            if (handled)
-                triggerEvent(!player1);
-        }
-    } else {
-        handled = applyButton(self->m_player1);
-
-        if (self->m_gameState.m_isDualMode)
-            handled = applyButton(self->m_player2);
-
-        if (handled)
-            triggerEvent(false);
-    }
-
-    self->m_effectManager->playerButton(down, player1);
-
-    if (down) {
-        self->m_clicks++;
-        if (button == PlayerButton::Jump)
-            self->m_jumping = true;
-    }
+int ReplayEngine::get_seed() {
+    if (mode != state::disable && m_seed != 0) return m_seed;
+    return Config::get().get<int>("level.derandomizer::seed", 1);
 }
 
 void ReplayEngine::setupHacks(state newMode) {
@@ -502,11 +66,12 @@ void ReplayEngine::setupHacks(state newMode) {
         {"Level", "Click Between Steps", false, false},
         {"Level", "Click On Steps", false, false},
         {"Level", "Click Between Frames", false, false},
-        {"Level", "Practice Fix",  true, false},
+        {"Level", "Practice Fix",  true, true},
+        {"Level", "Derandomizer", true, true},
         {"Level", "Respawn Lag Fix", true, false},
         {"Level", "Frame Extrapolation", false, false},
         {"Cosmetic", "No Mirror", true, false},
-        {"Cosmetic", "No Death Markers", false, false},
+        {"Cosmetic", "No Death Markers", true, true},
     };
 
     if (newMode == state::disable) {
@@ -516,6 +81,7 @@ void ReplayEngine::setupHacks(state newMode) {
                 if (m_savedHackStates.contains(key)) {
                     auto& hack = gui.getWindow(target.window).findHackByName(target.name);
                     bool originalState = m_savedHackStates[key];
+                    if (hack.getEnabled()) hack.setDisabled(false);
                     originalState ? hack.enable() : hack.disable();
                 }
             }
@@ -535,6 +101,7 @@ void ReplayEngine::setupHacks(state newMode) {
     for (const auto& target : targets) {
         auto& hack = gui.getWindow(target.window).findHackByName(target.name);
         bool shouldEnable = (newMode == state::record || newMode == state::continue_mode) ? target.targetStateForRecord : target.targetStateForPlay;
-        shouldEnable ? hack.enable() : hack.disable();
+        if (hack.getEnabled()) hack.setDisabled(false);
+        shouldEnable ? hack.setDisabled(true, true) : hack.disable();
     }
 }

@@ -10,12 +10,10 @@ class $modify(NoMirrorGJBaseGameLayer, GJBaseGameLayer) {
         auto& gui = GDH::Gui::get();
         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Mirror");
 
-        hack.addHookPtr(self.getHook("GJBaseGameLayer::canBeActivatedByPlayer"));
+        hack.addHookPtr(self.getHook("GJBaseGameLayer::toggleFlipped"));
     }
 
-    bool canBeActivatedByPlayer(PlayerObject *p0, EffectGameObject *p1) {
-        if (p1->m_objectType == GameObjectType::InverseMirrorPortal) return false;
-
-        return GJBaseGameLayer::canBeActivatedByPlayer(p0, p1);
+    void toggleFlipped(bool flip, bool noEffects) {
+        GJBaseGameLayer::toggleFlipped(false, noEffects);
     }
 };

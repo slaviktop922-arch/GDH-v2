@@ -13,8 +13,9 @@ public:
         auto& engine = GDH::ReplayEngine::get();
         
         this->setText(fmt::format(
-            "Frame: {}\nReplay Size: {}/{}", 
+            "Frame: {}{}\nReplay Size: {}/{}", 
             engine.get_frame(), 
+            engine.legacyFrame ? " (legacy)" : "", 
             engine.get_current_index(), 
             engine.get_actions_size()
         ));
@@ -678,13 +679,19 @@ protected:
     }
 
     template <typename Func>
-    void forCurrentFrames(Func&& func) {
+    void forPlayerFrames(Func&& func) {
         auto& engine = GDH::ReplayEngine::get();
         if (m_frameType == 0) {
             func(engine.get_physic_frames());
         } else {
             func(engine.get_input_frames());
         }
+    }
+
+    template <typename Func>
+    void forCurrentFrames(Func&& func) {
+        if (m_frameType == 2) func(GDH::ReplayEngine::get().get_restart_frames());
+        else forPlayerFrames(func);
     }
 
     void refresh() {
@@ -696,12 +703,12 @@ protected:
         menu->setPosition({0, 0});
         m_contentLayer->addChild(menu);
 
-        const char* typeNames[] = { "Physic Frames", "Input Frames" };
+        const char* typeNames[] = { "Physic Frames", "Input Frames", "Restarts" };
 
         auto typeLeftArrow = GDH::UI::icon("GDH_arrow.png"_spr, GDH::Theme::get().accent);
         typeLeftArrow->setScale(0.55f);
         auto typeLeftBtn = CCMenuItemExt::createSpriteExtra(typeLeftArrow, [this](auto) {
-            m_frameType = m_frameType == 0 ? 1 : 0;
+            m_frameType = (m_frameType + 2) % 3;
             m_selectedIndex = -1;
             m_page = 0;
             refresh();
@@ -718,7 +725,7 @@ protected:
         typeRightArrow->setScale(0.55f);
         typeRightArrow->setFlipX(true);
         auto typeRightBtn = CCMenuItemExt::createSpriteExtra(typeRightArrow, [this](auto) {
-            m_frameType = m_frameType == 0 ? 1 : 0;
+            m_frameType = (m_frameType + 1) % 3;
             m_selectedIndex = -1;
             m_page = 0;
             refresh();
@@ -741,8 +748,10 @@ protected:
             buildToolsPage(menu);
         } else if (m_frameType == 0) {
             buildPhysicPage(menu, engine);
-        } else {
+        } else if (m_frameType == 1) {
             buildInputPage(menu, engine);
+        } else {
+            buildRestartPage(menu, engine);
         }
     }
 
@@ -769,7 +778,7 @@ protected:
 
         addButton("Sort by Frame", 105.f, 235.f, 130.f, [this] {
             forCurrentFrames([](auto& frames) {
-                std::sort(frames.begin(), frames.end(), [](const auto& left, const auto& right) {
+                std::stable_sort(frames.begin(), frames.end(), [](const auto& left, const auto& right) {
                     return left.frame < right.frame;
                 });
             });
@@ -777,29 +786,31 @@ protected:
             refresh();
         });
 
-        addButton("Flip P1/P2", 275.f, 235.f, 120.f, [this] {
-            forCurrentFrames([](auto& frames) {
-                for (auto& frame : frames) frame.isPlayer2 = !frame.isPlayer2;
+        if (m_frameType != 2) {
+            addButton("Flip P1/P2", 275.f, 235.f, 120.f, [this] {
+                forPlayerFrames([](auto& frames) {
+                    for (auto& frame : frames) frame.isPlayer2 = !frame.isPlayer2;
+                });
+                m_selectedIndex = -1;
+                refresh();
             });
-            m_selectedIndex = -1;
-            refresh();
-        });
 
-        addButton("Delete P1", 105.f, 205.f, 120.f, [this] {
-            forCurrentFrames([](auto& frames) {
-                std::erase_if(frames, [](const auto& frame) { return !frame.isPlayer2; });
+            addButton("Delete P1", 105.f, 205.f, 120.f, [this] {
+                forPlayerFrames([](auto& frames) {
+                    std::erase_if(frames, [](const auto& frame) { return !frame.isPlayer2; });
+                });
+                m_selectedIndex = -1;
+                refresh();
             });
-            m_selectedIndex = -1;
-            refresh();
-        });
 
-        addButton("Delete P2", 275.f, 205.f, 120.f, [this] {
-            forCurrentFrames([](auto& frames) {
-                std::erase_if(frames, [](const auto& frame) { return frame.isPlayer2; });
+            addButton("Delete P2", 275.f, 205.f, 120.f, [this] {
+                forPlayerFrames([](auto& frames) {
+                    std::erase_if(frames, [](const auto& frame) { return frame.isPlayer2; });
+                });
+                m_selectedIndex = -1;
+                refresh();
             });
-            m_selectedIndex = -1;
-            refresh();
-        });
+        }
 
         if (m_frameType == 1) {
             addButton("Import Plain Text", 105.f, 25.f, 130.f, [this] {
@@ -821,30 +832,7 @@ protected:
                             return;
                         }
 
-                        auto& engine = GDH::ReplayEngine::get();
-                        engine.get_physic_frames().clear();
-                        auto& inputs = engine.get_input_frames();
-                        inputs.clear();
-
-                        std::istringstream stream(*fileRes);
-                        std::string line;
-                        while (std::getline(stream, line)) {
-                            if (line.empty()) continue;
-
-                            std::stringstream ss(line);
-                            int64_t frame = 0;
-                            int push = 0;
-                            int player = 0;
-
-                            if (ss >> frame >> push >> player) {
-                                input_data data{};
-                                data.frame = static_cast<uint64_t>(std::max<int64_t>(0, frame));
-                                data.down = push != 0;
-                                data.button = 1;
-                                data.isPlayer2 = player != 0;
-                                inputs.push_back(data);
-                            }
-                        }
+                        GDH::ReplayEngine::get().import_text(*fileRes);
 
                         m_frameType = 1;
                         m_toolsOpen = false;
@@ -871,17 +859,7 @@ protected:
                         auto pathOpt = std::move(res).unwrapOr(std::nullopt);
                         if (!pathOpt) return;
 
-                        auto& inputs = GDH::ReplayEngine::get().get_input_frames();
-                        std::string contents;
-                        for (const auto& frame : inputs) {
-                            contents += fmt::format("{} {} {}\n",
-                                static_cast<int64_t>(frame.frame),
-                                frame.down ? 1 : 0,
-                                frame.isPlayer2 ? 1 : 0
-                            );
-                        }
-
-                        if (!geode::utils::file::writeString(*pathOpt, contents)) {
+                        if (!geode::utils::file::writeString(*pathOpt, GDH::ReplayEngine::get().export_text())) {
                             GDH::MaterialLayer(FLAlertLayer::create("Export", "Failed to write file", "OK"))->show();
                             return;
                         }
@@ -1119,6 +1097,55 @@ protected:
         });
 
         saveState(frames);
+    }
+
+    void buildRestartPage(CCMenu* menu, GDH::ReplayEngine& engine) {
+        auto& restarts = engine.get_restart_frames();
+        restoreSavedFrame(restarts);
+
+        m_selectedIndex = std::min(m_selectedIndex, (int)restarts.size() - 1);
+        m_page = std::clamp(m_page, 0, pageCount(restarts) - 1);
+
+        for (int row = 0; row < page_size; row++) {
+            int idx = m_page * page_size + row;
+            if (idx >= (int)restarts.size()) break;
+            auto& restart = restarts[idx];
+            float rowY = 230.f - (row * 35.f);
+
+            auto selSpr = RoundButton::create(">", 18, 22.f, 0.4f, idx == m_selectedIndex);
+            auto selBtn = CCMenuItemExt::createSpriteExtra(selSpr, [this, idx](auto) {
+                m_selectedIndex = idx;
+                refresh();
+            });
+            selBtn->setPosition({30.f, rowY});
+            menu->addChild(selBtn);
+
+            createStyledInput(65.f, "Frame", std::to_string(restart.frame), "0123456789", 90.f, rowY, [&restart](const std::string& text) {
+                if (auto val = geode::utils::numFromString<int>(text)) restart.frame = static_cast<uint64_t>(val.unwrap());
+            });
+
+            auto attemptLabel = GDH::UI::label(fmt::format("Attempt {}", engine.get_restarts(restart.frame) + 2));
+            attemptLabel->setAnchorPoint({0.f, 0.5f});
+            attemptLabel->setScale(0.45f);
+            attemptLabel->setPosition({140.f, rowY});
+            menu->addChild(attemptLabel);
+        }
+
+        if (restarts.empty()) {
+            auto emptyLabel = GDH::UI::label("No restarts");
+            emptyLabel->setScale(0.45f);
+            emptyLabel->setOpacity(120);
+            emptyLabel->setPosition({205.f, 150.f});
+            menu->addChild(emptyLabel);
+        }
+
+        buildBottomControls(menu, restarts, [this, &restarts, &engine]() {
+            restarts.push_back({engine.get_frame()});
+            m_selectedIndex = (int)restarts.size() - 1;
+            m_page = m_selectedIndex / page_size;
+        });
+
+        saveState(restarts);
     }
 
     template <typename Frames>
@@ -1559,6 +1586,24 @@ $execute {
         ignore_inputs_toggle->setPosition({25.f, 100.f});
         engineTab->addChild(ignore_inputs_toggle);
         engineTab->addChild(tab->AddTextToToggle("Ignore Input on Playback", ignore_inputs_toggle));
+
+        auto legacy_frame_toggle = GDH::UI::toggler(0.8f, [&engine](CCMenuItemToggler* sender) {
+            engine.set_legacy_frame(!sender->isOn());
+            if (engine.get_actions_size() > 0)
+                GDH::MaterialLayer(FLAlertLayer::create("Info", "Current macro keeps its own frame counter, the next one will use the selected", "OK"))->show();
+        });
+        legacy_frame_toggle->toggle(config.get<bool>("engine::legacy_frame", false));
+        legacy_frame_toggle->setPosition({25.f, 70.f});
+        engineTab->addChild(legacy_frame_toggle);
+        engineTab->addChild(tab->AddTextToToggle("Legacy Frame Counter (RE 4.0)", legacy_frame_toggle));
+
+        auto intentional_death_toggle = GDH::UI::toggler(0.8f, [&engine](CCMenuItemToggler* sender) {
+            engine.intentionalDeath = !sender->isOn();
+        });
+        intentional_death_toggle->toggle(engine.intentionalDeath);
+        intentional_death_toggle->setPosition({25.f, 40.f});
+        engineTab->addChild(intentional_death_toggle);
+        engineTab->addChild(tab->AddTextToToggle("Intentional Death", intentional_death_toggle));
 
         tab->m_scrollLayer->m_contentLayer->addChild(engineTab);
     });

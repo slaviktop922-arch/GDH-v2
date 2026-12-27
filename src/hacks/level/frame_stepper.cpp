@@ -1,7 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/PlayLayer.hpp>
 #include <Geode/modify/CCScheduler.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include "../../core/gui.hpp"
 #include "../../core/config.hpp"
@@ -35,6 +34,7 @@ static const auto release_cp = [](CheckpointObject* cp) {
 };
 
 static RingBuffer<CheckpointObject*> g_checkpoints(240);
+static size_t g_lastFramesLength = 0;
 
 class $modify(FrameStepperCCScheduler, cocos2d::CCScheduler) {
     static void onModify(auto& self) {
@@ -91,6 +91,13 @@ class $modify(FrameStepperCCScheduler, cocos2d::CCScheduler) {
         if (g_prevFrame) {
             g_prevFrame = false;
 
+            // the last checkpoint is the current frame, so we need the one before it
+            if (!pl->m_playerDied && g_checkpoints.size() > 1) {
+                CheckpointObject* current = nullptr;
+                g_checkpoints.pop_back(current);
+                release_cp(current);
+            }
+
             if (!g_checkpoints.empty()) {
                 bool respawn_blink = config.get<bool>("core.no_respawn_blink", false);
                 config.set<bool>("core.no_respawn_blink", true);
@@ -104,10 +111,6 @@ class $modify(FrameStepperCCScheduler, cocos2d::CCScheduler) {
                 
                 config.set<bool>("core.no_respawn_blink", respawn_blink);
                 config.set<bool>("core.safe_mode", safe_mode);
-
-                CheckpointObject* last = nullptr;
-                g_checkpoints.pop_back(last);
-                if (last) last->release();
 
                 g_nextFrame = true;
             }
@@ -139,36 +142,6 @@ class $modify(FrameStepperCCScheduler, cocos2d::CCScheduler) {
         }
 
         CCScheduler::update(dt);
-    }
-};
-
-static size_t g_lastFramesLength = 0;
-class $modify(FrameStepperGJBaseGameLayer, GJBaseGameLayer) {
-    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
-        GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
-
-        auto& config = Config::get();
-        auto& engine = GDH::ReplayEngine::get();
-
-        bool backward_on_record_only = config.get("frame_stepper::backward_on_record_only", true);
-        bool backward_enabled = config.get<bool>("frame_stepper::backward", false);
-
-        if (!backward_enabled || (backward_on_record_only && engine.mode != state::record)) return;
-
-        auto pl = PlayLayer::get();
-        if (!pl || !pl->m_started || pl->m_playerDied) return;
-
-        auto framesLength = static_cast<size_t>(config.get<int>("frame_stepper::back_frames_length", 240));
-
-        if (g_lastFramesLength != framesLength) {
-            g_checkpoints.clear(release_cp);
-            g_checkpoints.init(framesLength);
-            g_lastFramesLength = framesLength;
-        }
-
-        auto cp = pl->createCheckpoint();
-        cp->retain(); 
-        g_checkpoints.push(cp, release_cp);
     }
 };
 
@@ -215,7 +188,7 @@ class $modify(FrameStepperPlayLayer, PlayLayer) {
         auto& hack = gui.getWindow("Level").findHackByName("Frame Stepper");
         
         hack.addHookPtr(self.getHook("PlayLayer::updateAttempts"));
-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+        (void) self.setHookPriority("PlayLayer::resetLevel", geode::Priority::VeryEarly); // replay engine must see the checkpoint of the stepper
     }
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
@@ -248,6 +221,39 @@ class $modify(FrameStepperPlayLayer, PlayLayer) {
             m_isTestMode = testmode;
             removeCheckpoint(false);
         }
+        else saveBackFrame();
+    }
+
+    void processCheckpoints() {
+        PlayLayer::processCheckpoints();
+        saveBackFrame();
+    }
+
+    void saveBackFrame() {
+        auto& config = Config::get();
+        auto& engine = GDH::ReplayEngine::get();
+
+        bool backward_on_record_only = config.get("frame_stepper::backward_on_record_only", true);
+        bool backward_enabled = config.get<bool>("frame_stepper::backward", false);
+
+        if (!backward_enabled || (backward_on_record_only && engine.mode != state::record)) {
+            g_checkpoints.clear(release_cp);
+            return;
+        }
+
+        if (!m_started || m_playerDied) return;
+
+        auto framesLength = static_cast<size_t>(config.get<int>("frame_stepper::back_frames_length", 240));
+
+        if (g_lastFramesLength != framesLength) {
+            g_checkpoints.clear(release_cp);
+            g_checkpoints.init(framesLength);
+            g_lastFramesLength = framesLength;
+        }
+
+        auto cp = this->createCheckpoint();
+        cp->retain(); 
+        g_checkpoints.push(cp, release_cp);
     }
 
     void storeCheckpoint(CheckpointObject *checkpoint) {
