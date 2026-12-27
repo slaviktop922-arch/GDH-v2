@@ -605,6 +605,7 @@ void RenderMain() {
     
     animateAlpha();
 
+#ifdef GEODE_IS_DESKTOP
     if (config.get<bool>("re::show_editor", false)) {
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 1.f);
 
@@ -625,6 +626,7 @@ void RenderMain() {
         ImGui::End();
         ImGui::PopStyleVar();
     }
+#endif
 
     ImGuiH::RenderPopups();
     if (GDH::Recorder::get().isRecording()) RenderRecordingBadge();
