@@ -109,8 +109,10 @@ void ToggleUI()
 
 namespace GDH::ImGuiView {
     void open() {
-        Config::get().set<bool>("gui::pc_view", true);
-        Config::get().save(getFileDataPath());
+        auto& config = Config::get();
+        (void)config.get<bool>("gui::pc_view", false); // Load existing settings before persisting the mode.
+        config.set<bool>("gui::pc_view", true);
+        config.save(getFileDataPath());
         if (!g_show && !g_isAnimating) ToggleUI();
     }
 }
