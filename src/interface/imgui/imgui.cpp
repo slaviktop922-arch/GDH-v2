@@ -211,8 +211,9 @@ void SettingsRender() {
 
 #ifdef GEODE_IS_ANDROID
     if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
-        Config::get().set<bool>("gui::pc_view", false);
-        Config::get().save(getFileDataPath());
+        (void)config.get<bool>("gui::pc_view", false);
+        config.set<bool>("gui::pc_view", false);
+        config.save(getFileDataPath());
         g_openMobileAfterClose = true;
         ToggleUI();
     }
