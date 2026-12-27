@@ -7,7 +7,9 @@
 #include "../hacks_layer.hpp"
 #include "../eleonora_popup.hpp"
 #include "../theme_editor.hpp"
+#ifdef GEODE_IS_ANDROID
 #include "../../imgui/imgui.hpp"
+#endif
 
 $execute {
     auto& gui = GDH::Gui::get();
@@ -40,6 +42,7 @@ $execute {
         tab->addSeparator();
         tab->prepareNewRow();
 
+#ifdef GEODE_IS_ANDROID
         tab->addConfigButton("Switch to PC View", []() {
             if (HacksLayer::isOpened()) HacksLayer::get()->onClose(nullptr);
             GDH::ImGuiView::open();
@@ -47,6 +50,7 @@ $execute {
 
         tab->addSeparator();
         tab->prepareNewRow();
+#endif
 
         tab->addConfigToggle("Hide Close Button", "ui.hide_close_btn", false);
 
