@@ -101,6 +101,12 @@ void ToggleUI()
     }
 }
 
+namespace GDH::ImGuiView {
+    void open() {
+        if (!g_show && !g_isAnimating) ToggleUI();
+    }
+}
+
 void animateAlpha()
 {
     if (!g_isAnimating)
