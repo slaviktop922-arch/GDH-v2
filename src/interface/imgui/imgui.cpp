@@ -109,6 +109,8 @@ void ToggleUI()
 
 namespace GDH::ImGuiView {
     void open() {
+        Config::get().set<bool>("gui::pc_view", true);
+        Config::get().save(getFileDataPath());
         if (!g_show && !g_isAnimating) ToggleUI();
     }
 }
@@ -203,6 +205,8 @@ void SettingsRender() {
 
 #ifdef GEODE_IS_MOBILE
     if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
+        Config::get().set<bool>("gui::pc_view", false);
+        Config::get().save(getFileDataPath());
         g_openMobileAfterClose = true;
         ToggleUI();
     }
@@ -751,7 +755,7 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
 
             geode::ButtonSettingPressedEventV3(geode::Mod::get(), "open-pc-view").listen([](auto button) {
                 if (button != "open") return;
-                if (!g_show) ToggleUI();
+                GDH::ImGuiView::open();
             }).leak();
 
             auto mod = geode::Mod::get();
@@ -782,6 +786,12 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
             }).draw([] {
                 RenderMain();
             });
+
+#ifdef GEODE_IS_ANDROID
+            if (Config::get().get<bool>("gui::pc_view", false)) {
+                GDH::ImGuiView::open();
+            }
+#endif
         }
 
 		return true;
