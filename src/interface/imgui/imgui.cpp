@@ -188,12 +188,14 @@ void SettingsRender() {
     ImGui::InputTextWithHint("##Search", "Search:", &g_search_text);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 
+#ifdef GEODE_IS_MOBILE
     if (ImGuiH::Button("Switch to Mobile View", {ImGui::GetContentRegionAvail().x, 0})) {
         ToggleUI();
         geode::queueInMainThread([] {
             if (!HacksLayer::isOpened()) HacksLayer::get()->show();
         });
     }
+#endif
     
     int duration = config.get<int>("gui::anim_durr", 100);
     if (ImGuiH::DragInt("##gui_anim_durr", &duration, 50.f, 0, 500, "Duration Anim: %dms")) {
@@ -722,6 +724,9 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
 		static bool inited = false;
         if (!inited) {
             inited = true;
+#ifdef GEODE_IS_MOBILE
+            GDH::Keybinds::get().init();
+#endif
             GDH::Keybinds::get().addCallback("gui::toggle_ui", geode::Keybind(cocos2d::KEY_Tab, geode::KeyboardModifier::None),
                 [](bool repeat) {
                     ToggleUI();
