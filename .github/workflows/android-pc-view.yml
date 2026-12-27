@@ -1,5 +1,9 @@
 name: Android PC View build
 
+concurrency:
+  group: android-pc-view-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -28,12 +32,13 @@ jobs:
         shell: bash
         run: |
           apt-get update
-          apt-get install -y p7zip-full curl
+          apt-get install -y p7zip-full || apt-get install -y 7zip
+          apt-get install -y curl
           mkdir -p .cache/ffmpeg libs
           if [ ! -f .cache/ffmpeg/ffmpeg.7z ]; then
             curl -fL --retry 3 -o .cache/ffmpeg/ffmpeg.7z https://gitlab.com/tobyadd/ffmpeg-android-x264-dev/-/releases/build/downloads/ffmpeg.7z
           fi
-          7z x .cache/ffmpeg/ffmpeg.7z -olibs -y
+          $(command -v 7z || command -v 7zz) x .cache/ffmpeg/ffmpeg.7z -olibs -y
 
       - name: Build
         shell: bash
