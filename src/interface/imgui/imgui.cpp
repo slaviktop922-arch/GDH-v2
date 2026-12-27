@@ -741,9 +741,6 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
 		static bool inited = false;
         if (!inited) {
             inited = true;
-#ifdef GEODE_IS_MOBILE
-            GDH::Keybinds::get().init();
-#endif
             GDH::Keybinds::get().addCallback("gui::toggle_ui", geode::Keybind(cocos2d::KEY_Tab, geode::KeyboardModifier::None),
                 [](bool repeat) {
                     ToggleUI();
