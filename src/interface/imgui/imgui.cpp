@@ -703,6 +703,21 @@ void RenderMain() {
 
         (windowName == "Framerate" || windowName == "Replay Engine") ? ImGui::Begin(windowName.c_str()) : ImGuiH::BeginSmoothScroll(windowName.c_str());
         
+#ifdef GEODE_IS_ANDROID
+        const bool cocosOnlyPanel =
+            (windowName == "Replay Engine" || windowName == "Labels") &&
+            !window.avaibleCustomWindowImGui();
+        if (cocosOnlyPanel) {
+            ImGui::TextWrapped("This panel currently has its full controls in Mobile UI.");
+            ImGui::Spacing();
+            if (ImGuiH::Button("Open Mobile UI", {ImGui::GetContentRegionAvail().x, 0})) {
+                config.set<bool>("gui::pc_view", false);
+                config.save(getFileDataPath());
+                g_openMobileAfterClose = true;
+                ToggleUI();
+            }
+        } else
+#endif
         if (window.avaibleCustomWindowImGui()) window.callCustomWindowImGui();
 
         for (auto& hack : window.getHacks()) {
@@ -783,10 +798,9 @@ void RenderMain() {
     }
 
 #ifdef GEODE_IS_ANDROID
-    // Respect the same close-button preference as the Mobile UI.
-    if (!config.get<bool>("ui.hide_close_btn", false)) {
-        RenderCloseButton(io);
-    }
+    // PC UI always keeps its own close control visible, independently of the
+    // Mobile UI's Hide Close Button preference.
+    RenderCloseButton(io);
 #endif
 }
 
@@ -832,11 +846,8 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
                 RenderMain();
             });
 
-#ifdef GEODE_IS_ANDROID
-            if (Config::get().get<bool>("gui::pc_view", false)) {
-                GDH::ImGuiView::open();
-            }
-#endif
+// The saved interface mode selects which UI the floating button opens.
+            // Never open the menu automatically when Geometry Dash starts.
         }
 
 		return true;

@@ -61,8 +61,13 @@ bool OverlayButton::init(const char* file) {
     setPosition({0, 0});
     scheduleUpdate();
 
+#ifdef GEODE_IS_ANDROID
+    // Keep the floating menu launcher available in both interface modes.
+    this->setVisible(true);
+#else
     bool isVisible = config.get<bool>("ui_icon.visible", true);
     this->setVisible(isVisible);
+#endif
 
     return true;
 }
@@ -84,9 +89,11 @@ void OverlayButton::setVisible(bool visible) {
     m_requestedVisible = visible;
     Config::get().set<bool>("ui_icon.visible", visible);
 
+#ifndef GEODE_IS_ANDROID
     if (Config::get().get<bool>("ui_icon.gesture_open", false)) {
         visible = false;
     }
+#endif
 
     if (isVisible() == visible) return;
 
