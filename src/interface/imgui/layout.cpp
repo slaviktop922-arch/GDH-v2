@@ -57,15 +57,44 @@ bool GDH::Layout::Manager::applyWindowTransform(const std::string& name) {
         }
     }
 
-    if (m_lockWindowsEnabled && m_stage == Stage::Idle) {
-        return applyLockedWindowTransform(name);
+    if (m_stage == Stage::Idle && m_windowAnimationActive) {
+        WindowInfo* info = getWindowInfo(name);
+        if (!info) return false;
+        auto const screen = ImGui::GetIO().DisplaySize;
+        auto const it = std::find_if(m_windows.begin(), m_windows.end(),
+            [&name](WindowInfo const& item) { return item.window_name == name; });
+        auto const index = static_cast<size_t>(std::distance(m_windows.begin(), it));
+        ImVec2 offscreen{info->x, info->y};
+        switch (index % 4) {
+            case 0: offscreen.y = -info->h - 24.f; break;
+            case 1: offscreen.y = screen.y + 24.f; break;
+            case 2: offscreen.x = -info->w - 24.f; break;
+            default: offscreen.x = screen.x + 24.f; break;
+        }
+        float const t = std::clamp(m_windowAnimationProgress, 0.f, 1.f);
+        float const eased = m_windowAnimationOpening ? 1.f - std::pow(1.f - t, 3.f) : t * t * t;
+        ImVec2 const from = m_windowAnimationOpening ? offscreen : ImVec2(info->x, info->y);
+        ImVec2 const to = m_windowAnimationOpening ? ImVec2(info->x, info->y) : offscreen;
+        ImGui::SetNextWindowPos({from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased}, ImGuiCond_Always);
+        return true;
     }
-
+    if (m_lockWindowsEnabled && m_stage == Stage::Idle) return applyLockedWindowTransform(name);
     return false;
 }
 
 void GDH::Layout::Manager::setLocked(bool locked) {
     m_lockWindowsEnabled = locked;
+}
+
+void GDH::Layout::Manager::setWindowAnimation(bool opening, float progress) {
+    m_windowAnimationActive = true;
+    m_windowAnimationOpening = opening;
+    m_windowAnimationProgress = std::clamp(progress, 0.f, 1.f);
+}
+
+void GDH::Layout::Manager::finishWindowAnimation() {
+    m_windowAnimationActive = false;
+    m_windowAnimationProgress = 1.f;
 }
 
 bool GDH::Layout::Manager::applyLockedWindowTransform(const std::string& name) {

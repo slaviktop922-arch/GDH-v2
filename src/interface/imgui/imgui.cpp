@@ -119,6 +119,7 @@ void ToggleUI()
         g_show = true;
         onOpen();
     }
+    GDH::Layout::Manager::get().setWindowAnimation(g_isFadingIn, 0.0f);
 #ifdef GEODE_IS_ANDROID
     // Capture screen touches only while the PC menu is open. This prevents
     // the game from receiving taps behind the menu without blocking gameplay
@@ -149,14 +150,16 @@ void animateAlpha()
     ImGuiStyle& style = ImGui::GetStyle();
     float deltaTime = std::min(ImGui::GetIO().DeltaTime, 0.033f);
 
-    float duration = Config::get().get<int>("gui::anim_durr", 100) / 1000.0f;
+    float duration = std::max(0.05f, Config::get().get<int>("gui::anim_durr", 300) / 1000.0f);
     g_animTime += deltaTime;
 
-    float t = g_animTime / duration;
+    float t = std::clamp(g_animTime / duration, 0.0f, 1.0f);
+    GDH::Layout::Manager::get().setWindowAnimation(g_isFadingIn, t);
     if (t >= 1.0f)
     {
         style.Alpha = g_isFadingIn ? 1.0f : 0.0f;
         g_isAnimating = false;
+        GDH::Layout::Manager::get().finishWindowAnimation();
 
         if (!g_isFadingIn)
         {

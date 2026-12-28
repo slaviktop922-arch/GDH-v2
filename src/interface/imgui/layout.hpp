@@ -31,6 +31,9 @@ namespace GDH { namespace Layout {
 
         void setLocked(bool locked);
 
+        void setWindowAnimation(bool opening, float progress);
+        void finishWindowAnimation();
+
         float multipleScale(float value) const { return value * m_scale; }
         
         WindowInfo* getWindowInfo(const std::string& name);        
@@ -63,6 +66,9 @@ namespace GDH { namespace Layout {
         
         bool m_isBaseCollected = false;
         bool m_lockWindowsEnabled = false;
+        bool m_windowAnimationActive = false;
+        bool m_windowAnimationOpening = true;
+        float m_windowAnimationProgress = 1.0f;
         float m_scale = 1.0f;
         
         const float PADDING_X = 10.0f;
