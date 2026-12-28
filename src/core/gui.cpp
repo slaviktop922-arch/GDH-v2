@@ -54,13 +54,11 @@ void Window::sortHacksAlphabetically() {
 }
 
 void Gui::sortAllHacksAlphabetically() {
+    // Keep the original registration order of windows/tabs. Only sort hacks
+    // inside each window so the tab layout remains stable for existing users.
     for (auto& window : m_windows) {
         window.sortHacksAlphabetically();
     }
-
-    std::sort(m_windows.begin(), m_windows.end(), [](const Window& a, const Window& b) {
-        return a.getName() < b.getName();
-    });
 }
 
 std::string Window::formatID(const std::string& windowName, const std::string& hackName) {

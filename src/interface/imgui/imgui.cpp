@@ -605,6 +605,7 @@ void notifyUpdate() {
     }
 }
 
+#ifdef GEODE_IS_ANDROID
 void RenderCloseButton(const ImGuiIO& io) {
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 54.f, 10.f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(44.f, 44.f), ImGuiCond_Always);
@@ -634,6 +635,7 @@ void RenderCloseButton(const ImGuiIO& io) {
     ImGui::PopStyleColor(4);
     ImGui::PopStyleVar(2);
 }
+#endif
 
 void RenderMain() {
     auto& gui = GDH::Gui::get();
@@ -780,8 +782,12 @@ void RenderMain() {
         g_inited = true;
     }
 
-    // Keep the close control above all PC View panels and outside layout measurement.
-    RenderCloseButton(io);
+#ifdef GEODE_IS_ANDROID
+    // Respect the same close-button preference as the Mobile UI.
+    if (!config.get<bool>("ui.hide_close_btn", false)) {
+        RenderCloseButton(io);
+    }
+#endif
 }
 
 class $modify(ImGuiInitMenuLayer, MenuLayer) {
