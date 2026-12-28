@@ -220,13 +220,12 @@ class $modify(ImGuiCocosCCTouchDispatcher, CCTouchDispatcher) {
 
 		if (!touch) return CCTouchDispatcher::touches(touches, event, type);
 
-		// add mouse source events, so imgui can handle touches right
-		if (geode::cocos::getMousePos().isZero()) {
-			// touch->getLocation() can be different from geode::cocos::getMousePos()!
-			const auto pos = ImGuiCocos::cocosToFrame(touch->getLocation());
-			io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-			io.AddMousePosEvent(pos.x, pos.y);
-		}
+		// Always use the active touch position. The cached mouse position can
+		// remain non-zero on Android even after the finger has moved, leaving
+		// ImGui with stale coordinates and making every control appear unclickable.
+		const auto pos = ImGuiCocos::cocosToFrame(touch->getLocation());
+		io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+		io.AddMousePosEvent(pos.x, pos.y);
 
 		if (io.WantCaptureMouse || shouldBlockInput()) {
 			if (type == CCTOUCHBEGAN) {

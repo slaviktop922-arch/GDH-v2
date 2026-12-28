@@ -96,6 +96,16 @@ void onClose() {
     g_search_text = "";
 }
 
+#ifdef GEODE_IS_ANDROID
+static void UpdatePCViewInputMode() {
+    auto& imgui = ImGuiCocos::get();
+    if (!imgui.isInitialized()) return;
+    imgui.setInputMode(g_show
+        ? ImGuiCocos::InputMode::Blocking
+        : ImGuiCocos::InputMode::Default);
+}
+#endif
+
 void ToggleUI()
 {
     if (g_isAnimating)
@@ -109,6 +119,12 @@ void ToggleUI()
         g_show = true;
         onOpen();
     }
+#ifdef GEODE_IS_ANDROID
+    // Capture screen touches only while the PC menu is open. This prevents
+    // the game from receiving taps behind the menu without blocking gameplay
+    // while the menu is closed.
+    UpdatePCViewInputMode();
+#endif
 }
 
 namespace GDH::ImGuiView {
@@ -148,6 +164,7 @@ void animateAlpha()
             onClose();
 
 #ifdef GEODE_IS_ANDROID
+            UpdatePCViewInputMode();
             if (g_openMobileAfterClose) {
                 g_openMobileAfterClose = false;
                 if (!HacksLayer::isOpened()) HacksLayer::get()->show();
@@ -824,6 +841,9 @@ class $modify(ImGuiInitMenuLayer, MenuLayer) {
             ImGuiCocos::get().setup([] {
                 auto& config = Config::get();
                 ImGuiIO &io = ImGui::GetIO();
+#ifdef GEODE_IS_ANDROID
+                ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Default);
+#endif
                 io.IniFilename = 0;
 
                 // backuping and applying original theme
